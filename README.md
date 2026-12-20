@@ -1,5 +1,7 @@
 # ViperV4ProFirmwareTools
 
+> **下载前必看 / Before Downloading**：本仓库遵守零厂商专有分发原则，**Releases 中只放 SHA-256 校验文件，不提供现成 EXE**。请先从[雷蛇官方支持页](https://mysupport.razer.com)下载对应型号的原版升级器，再按下方命令在自己电脑上离线合成解锁包与回滚包。
+
 **ViperV4ProFirmwareTools 毒蝰 V4 Pro 固件解放与持久化工具箱**  
 **ViperV4ProFirmwareTools — Razer Viper V4 Pro Gen-3 Firmware Unlock Toolkit**
 
@@ -49,3 +51,19 @@
 
 
 详细逐项对比（实际手感、适合游戏/垫子、背后 5 个寄存器参数、代价及中英双语步骤）见：[USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md#5-四档一键手感预设彻底讲透不讲虚词全大白话--中英对照)
+
+## 离线复现与校验（3 步本地合成） / 3-Step Offline Build
+
+- **前置环境**：Windows PowerShell + .NET SDK（用于编译运行 `PatchBuilderV7.cs`）。
+- **步骤 1（自备官方原版）**：前往[雷蛇官方支持页](https://mysupport.razer.com)搜索并下载 `ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe`。
+- **步骤 2（本地合成解锁包与回滚包）**：
+```powershell
+.\build_vv4pro_offline.ps1 -StockUpdaterExe ".\ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe" -OutDir ".\out"
+```
+- **步骤 3（核对 SHA-256）**：对照 `release-checksums.json` 执行 `Get-FileHash ".\out\*.exe" -Algorithm SHA256`。
+
+## 刷完怎么用 & 新手避坑 / Quick FAQ After Flashing
+
+1. **怎么确认刷成功了？** 打开配套驱动（[RazerConfig](https://github.com/qimosakuyu/RazerConfig)；毒蝰 V4 Pro 用 [ViperV4ProConfig](https://github.com/qimosakuyu/ViperV4ProConfig)）点击**刷新**，原本灰色的「高级传感器」底层选项亮起并可正常读回，即表示固件钩子已生效。
+2. **刷完还能开雷云（Razer Synapse）吗？** 刷机过程与用开源驱动调参时**必须完全退出雷云**，避免雷云后台抢占 HID 接口或把刚写好的寄存器覆盖回原厂值。
+3. **风险底线**：离线仿真与字节校验通过**不等于真机实测通过**，请务必同时生成并保留官方回滚包，切勿拿唯一主力鼠标盲刷未经真机验证的实验固件。
