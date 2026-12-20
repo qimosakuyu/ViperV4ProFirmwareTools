@@ -3,15 +3,14 @@
 **ViperV4ProFirmwareTools 毒蝰 V4 Pro 固件解放与持久化工具箱**  
 **ViperV4ProFirmwareTools — Razer Viper V4 Pro Gen-3 Firmware Unlock Toolkit**
 
-<!-- BILINGUAL_GUIDE_LINK -->
 > **完整中英使用说明与功能详解（含开/关对比 + 专业术语 + 大白话）**: 请阅读 [USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md)  
 > **Full Bilingual Usage & Feature Guide (ON/OFF + Technical + Plain Language)**: See [USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md) | 中文技术说明见 [README.zh-CN.md](./README.zh-CN.md)
 
 ## 硬件与固件信息 / Hardware & Firmware Info
 
-- **Model / 型号**: Razer Viper V4 Pro（毒蝰 V4 Pro，无线 0x00E6 / USB 0x00E5） (Razer Viper V4 Pro (Wireless 0x00E6 / USB 0x00E5))
+- **Model / 型号**: Razer Viper V4 Pro（毒蝰 V4 Pro，有线 USB 0x00E5 / 无线 0x00E6）
 - **Sensor / 传感器**: Focus Pro 50K Gen-3 (PID 0x5A)
-- **Stock Base / 官方基线**: v1.04.01_r1
+- **Stock Base / 官方基线**: v1.04.01_r1（离线构建产物为 `v1.09.00_livehook_persist` 解锁包与 `v1.09.01_StockRollback` 回滚包）
 - **Companion Driver / 配套驱动**: https://github.com/qimosakuyu/ViperV4ProConfig
 - **License / 协议**: 原样保留原作者 Qiye-Theideamaker 的非商用/禁止转卖/署名协议（LICENSE）
 
@@ -30,11 +29,9 @@
 - **禁用传感器休眠 / Disable Sensor Rest Mode**: 打狙架点不动时，原厂鼠标过一会儿会让传感器打个盹，突然出人拉枪那一下会慢半拍。开了禁用休眠就是让传感器一直瞪大眼睛不睡觉，架枪秒拉最跟手；代价是无线掉电会明显变快。
 - **CPI 降档控制 / CPI Downshift Control**: 防止传感器在慢速微调时自己悄悄换挡导致手感忽快忽慢。追求极致一致手感的玩家建议禁用降档；日常使用保持原厂即可。
 - **死区阈值 / Deadzone (Focus Pro 50K Gen-3)**: 死区就是把特别小的手抖直接当成没动。除非你的鼠标垫反光太强导致手不动光标自己颤，否则打 FPS 一定要关掉（0x00），这样极细微的拉枪才不会发涩。
-- **着陆响应 / Landing Response (Focus Pro 50K Gen-3)**: 专门管抬起鼠标再放回垫子那一瞬间的手感。觉得抬鼠放下时准星会咯噔跳一下的，可以切档试试；平时没异常就保持 00/00 原厂。
+- **着陆响应 / Landing Response (Focus Pro 50K Gen-3)**: 专门管抬起鼠标再放回垫子那一瞬间的手感。觉得抬鼠放下时准星会咯噔跳一下的，可以切档试试；平时没异常就保持 **02/20（V4P 原厂柔稳）**；**00/00** 为零阻尼极限裸感。
 
 详细开/关效果、专业术语说明、大白话解读及中英刷写/回滚步骤，请直接查看 [USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md)。
-<!-- PRESET_PLAIN_GUIDE -->
-<!-- PRESET_ROLES_AND_16K_WHY -->
 ### 一眼看懂：哪档最强、哪档最省电、哪档最兼顾？ / At a Glance: Strongest vs Battery vs Balanced
 
 | 定位标签 / Role | 对应预设 / Preset | 一句话结论 / Why |
@@ -50,11 +47,5 @@
 - **想突破 16K 锁相上限怎么选**：直接选 **④ 自由异步裸感**，关闭锁相环并写入 `b6:0x53 = 0x01`，让传感器脱离 16K 锁相框自由运行（不虚标假 20K）。
 - **English**: Unlike Viper V3 Pro's continuous period counter (`07:42`), Viper V4 Pro (Focus Pro 50K Gen-3, PID `0x5A`) uses a power-of-2 divider (`b24:0x41`) locked to a 16K base clock (`0x10`=16K max `/1`, `0x11`=8K `/2`, `0x12`=4K `/4`, `0x13`=2K `/8`, `0x14`=1K `/16`). Writing an undefined value breaks PLL lock. Use **Preset 4 (Free Async Raw)** to uncap beyond 16K lock.
 
-## 四档一键手感预设速查（大白话版） / 4 One-Click Feel Presets
-
-- **① V4P 原厂柔稳**（死区 40 / 落地 02-20 / 8K 锁相）：原厂出厂味，最稳最省电，玻璃垫或桌子易震动不飘；缺点是微调起手略黏。
-- **② V3P 经典干脆**（死区 32 / 落地 02-02 / 关降档 / 8K 锁相）：去掉 V4 发黏感，最像毒蝰 V3 Pro 原厂干脆手感，续航接近原厂。
-- **③ 16K 极脆锁相（主力推荐）**（死区 0 / 落地 02-02 / 关降档 / 16K 锁相）：1 像素微调零阻力 + 芯片锁相天花板 16,000 FPS，跟枪最稳且起手最脆；代价是无线更费电。
-- **④ 自由异步裸感**（死区 0 / 落地 00-00 / 关降档 / 自由异步）：拆光全部平滑与锁相框，原始冲劲拉满；代价是重拍鼠标落地可能微跳，慢速跟枪均匀度略低于 16K 锁相。
 
 详细逐项对比（实际手感、适合游戏/垫子、背后 5 个寄存器参数、代价及中英双语步骤）见：[USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md#5-四档一键手感预设彻底讲透不讲虚词全大白话--中英对照)
