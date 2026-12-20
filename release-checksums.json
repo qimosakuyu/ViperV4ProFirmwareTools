@@ -1,0 +1,18 @@
+{
+  "model": "Razer Viper V4 Pro (00E6/00E5)",
+  "sensor": "Focus Pro 50K Gen-3 (PID 0x5A)",
+  "base_firmware": "v1.04.01_r1",
+  "upstream_author": "Qiye-Theideamaker",
+  "upstream_repo": "https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig",
+  "local_physical_confirmation": false,
+  "artifacts": {
+    "ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.00_livehook_persist.exe": {
+      "bytes": 7530768,
+      "sha256": "6946aaaac973c02c630dd013104c72bbe373a5908d36ba0f3dc13cc31f093da2"
+    },
+    "ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.01_StockRollback.exe": {
+      "bytes": 7530246,
+      "sha256": "8ffb3aec005d061d96a434350d39062e7ca659594092bdbffec35e9583a513ef"
+    }
+  }
+}
