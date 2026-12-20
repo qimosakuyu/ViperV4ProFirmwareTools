@@ -1,35 +1,60 @@
-# Viper V4 Pro (00E6/00E5) 离线固件构建工具（致敬与借鉴声明）
+# Viper V4 Pro (00E6/00E5) 离线固件构建工具（中文完整说明）
+
+> **下载前必看**：本仓库遵守零厂商专有分发原则，**Releases 中只放 SHA-256 校验文件，不提供现成 EXE**。请先从[雷蛇官方支持页](https://mysupport.razer.com)下载对应型号的原版升级器，再按下方 3 步命令在自己电脑上离线合成解锁包与回滚包。
 
 > **开源致敬与原作者声明（重要）**
 >
 > - **原作者**：**Qiye-Theideamaker**
 > - **原始仓库**：https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig
 > - 本仓库并非原创逆向成果，核心技术工作（Viper V4 Pro Suit2.bin MCUboot 结构分析、Focus Pro 50K Gen-3 寄存器映射、40 拍 Frame Sync 锁相分析、Block_A102 板载掉电持久化架构及 PatchBuilderV7.cs）**全部归功于原作者 Qiye-Theideamaker**。
-> - 本仓库仅出于个人学习、自用硬件离线构建与多型号统一归档目的进行整理与二次打包，严格遵循原作者 LICENSE 的**个人非商业使用、必须清晰署名并保留原仓库链接、衍生作品同协议共享（Non-Commercial Share-Alike）**条款。严禁任何商业用途或去署名搬运。
+> - 本仓库原样保留原作者 `LICENSE`（个人非商业使用、必须清晰署名并保留原仓库链接、衍生作品同协议共享，严禁商用或去署名搬运）。
 
-## 功能概览（源自原作者 v1.09.00 Persistent Livehook）
+## 硬件与功能概览（源自原作者 v1.09.00 Persistent Livehook）
 
-- 目标硬件：Razer Viper V4 Pro（有线 0x00E5 / 无线接收器 0x00E6，Focus Pro 50K Gen-3）
-- 官方基线：ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe
-- 核心能力：
-  - 0B:86 实时寄存器读写钩子 + Block_A102 板载 Flash 掉电持久化
-  - Mode A–D 退出自动重放、传感器内部 FPS 与 USB 轮询率解耦（2K/4K/8K/16K）
-  - Landing Smooth（落地平滑）、Rest Deadzone（静止死区）、16K 高频锁相 / 自由异步切换
-- 配套调参软件：推荐使用基于原作者协议封装的纯 C 单文件驱动 [ViperV4ProConfig](https://github.com/qimosakuyu/ViperV4ProConfig)（支持大白话一键预设与 1-DPI 精调），或直接使用原作者的 [ViperV4Pro-OpenConfig](https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig)（ViperV4ProOpenConfig.exe）。由于 Gen-3 50K 传感器寄存器表与 PAW3950 不同，切勿套用 PAW3950 的寄存器预设。
+- **目标硬件**：Razer Viper V4 Pro（毒蝰 V4 Pro，有线 USB `0x00E5` / 无线接收器 `0x00E6`，Focus Pro 50K Gen-3 传感器，PID `0x5A`）
+- **官方基线**：`ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe`
+- **核心能力**：
+  - `0B:86` 实时寄存器读写钩子 + `Block_A102` 板载 Flash 掉电持久化（换电脑、关驱动照样生效）
+  - Mode A–D 退出自动重放、独立传感器 FPS 锁定（含防掉帧保护，最高 16K 锁相或自由异步）
+  - 40 脉冲帧同步 / 16K 锁频 / 自由异步、直线修正、禁用传感器休眠、CPI 降档控制
+  - **着陆响应（Landing Response）**：默认原厂柔稳为 **02/20**（V4P 原厂柔稳），经典干脆为 **02/02**（V3P 干脆手感），极限裸感为 **00/00**（零阻尼）
+  - **死区阈值（Deadzone）**：打 FPS 推荐关闭（`0x00`），仅玻璃垫或反光垫抖动时按需开启
+- **配套调参软件**：推荐使用纯 C 单文件驱动 [ViperV4ProConfig](https://github.com/qimosakuyu/ViperV4ProConfig)（支持四档大白话一键预设与 1-DPI 精调），或直接使用原作者的 [ViperV4Pro-OpenConfig](https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig)。Gen-3 50K 传感器寄存器表与 PAW3950 完全不同，切勿混用 PAW3950 预设。
 
-## 离线复现与校验
+## 一眼看懂：四档一键预设怎么选？
 
-```powershell
-.\build_vv4pro_offline.ps1 -StockUpdaterExe "C:\path\to\ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe"
-```
+| 定位标签 | 对应预设 | 一句话结论 |
+| --- | --- | --- |
+| **最省电** | **① V4P 原厂柔稳** | 保留原厂自适应降帧、休眠与 **02/20** 落地柔稳策略，续航 100% 等同官方原厂，玻璃垫/震动桌面最稳。 |
+| **最兼顾（手感+续航）** | **② V3P 经典干脆** | 将着陆平滑切为 **02/02** 并关掉 CPI 降档，手感秒变毒蝰 V3 Pro 干脆味，不开 16K 高频，续航几乎不掉。 |
+| **性能解放最强（锁相主力推荐）** | **③ 16K 极脆锁相** | 死区归零 + 关降档 + 拉满硬件分频器物理天花板 16,000 FPS（`b24:0x41 = 0x10`），跟枪均匀度与急停跟手度最强；无线掉电明显加快。 |
+| **性能解放最强（破锁相裸感）** | **④ 自由异步裸感** | 着陆平滑归零（**00/00**）+ 死区归零 + 脱离 40 拍锁相（`b6:0x53 = 0x01`），起手原始冲劲最大；重拍鼠标落点可能微跳。 |
+
+## 3 步离线构建与安全刷写（无需下载第三方 EXE）
+
+1. **自备官方原版升级器**：从[雷蛇官方支持页](https://mysupport.razer.com)下载 `ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe`。
+2. **本机离线合成解锁包与回滚包**：在仓库根目录执行 PowerShell 构建命令：
+   ```powershell
+   .\build_vv4pro_offline.ps1 -StockUpdaterExe "C:\path\to\ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe"
+   ```
+3. **核对 SHA-256 后直连刷写**：核对下方指纹一致后，关闭雷云（Razer Synapse），将接收器与鼠标直连主板 USB 口依次刷写；刷完配合 [ViperV4ProConfig](https://github.com/qimosakuyu/ViperV4ProConfig) 调参。想恢复原厂时随时运行生成的 `StockRollback` 回滚包即可 100% 还原。
 
 ## 本地离线构建产物校验和（SHA-256）
 
-- 解锁包：ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.00_livehook_persist.exe
-  - 大小：7530768 B
-  - SHA-256：6946aaaac973c02c630dd013104c72bbe373a5908d36ba0f3dc13cc31f093da2
-- 回滚包：ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.01_StockRollback.exe
-  - 大小：7530246 B
-  - SHA-256：8ffb3aec005d061d96a434350d39062e7ca659594092bdbffec35e9583a513ef
+- **解锁包**：`ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.00_livehook_persist.exe`
+  - 大小：`7530768` Bytes
+  - SHA-256：`6946aaaac973c02c630dd013104c72bbe373a5908d36ba0f3dc13cc31f093da2`
+- **回滚包**：`ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.01_StockRollback.exe`
+  - 大小：`7530246` Bytes
+  - SHA-256：`8ffb3aec005d061d96a434350d39062e7ca659594092bdbffec35e9583a513ef`
 
-本仓库仅保留开源构建源码、技术说明与校验清单，不包含官方原版升级程序二进制。
+## 常见问题（FAQ）
+
+1. **为什么 Releases 里没有现成的 EXE？**  
+   为尊重雷蛇专有固件版权与开源安全规范，本仓库不分发任何预打包 EXE，只提供开源补丁工具与 SHA-256 指纹，请用自备的官方原版升级器在本地合成并校验。
+2. **为什么毒蝰 V4 Pro 锁相最高是 16K 而不是 20K？**  
+   Focus Pro 50K Gen-3（芯片 ID `0x5A`）使用 `b24:0x41` 硬件分频器锁相到 16K 基准拍（`0x10`=16K `/1` 到顶，`0x11`=8K，`0x12`=4K，`0x13`=2K，`0x14`=1K），强写未定义字节会失锁；想突破 16K 锁相请直接使用 **④ 自由异步裸感**。
+3. **刷完后还能恢复 100% 官方原厂固件吗？**  
+   可以。离线构建脚本会同步生成 `ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.01_StockRollback.exe` 回滚包，随时运行即可还原官方原厂代码段。
+
+更多中英对照寄存器详解与真机调参说明，见 [README.md](./README.md) 与 [USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md)。
