@@ -133,7 +133,7 @@ class PatchBuilderV7
                 Array.Copy(tramp, 0, suit2, CMD8E_OFF, 4);
                 for (int i = 4; i < 12; i += 2) { suit2[CMD8E_OFF + i] = 0x00; suit2[CMD8E_OFF + i + 1] = 0xBF; }
 
-                // 3. 挂钩 5 处 Mode A..E 结尾的 bl sensor_sleep -> bl applyAndSleepRt
+                // 3. 挂钩 4 处 Mode A..D 结尾的 bl sensor_sleep -> bl applyAndSleepRt（排除 Mode E 以保充电/低功耗稳定）
                 foreach (uint callRt in MODE_SLEEP_CALLS)
                 {
                     int off = (int)(callRt - FLASH_BASE);
@@ -147,7 +147,7 @@ class PatchBuilderV7
                     Array.Copy(newBl, 0, suit2, off, 4);
                 }
 
-                // 3b. 挂钩 8 处 Mode A..E 调用点，支持传感器内部 FPS 与 USB 轮询率独立解耦（断电持久）
+                // 3b. 挂钩 6 处 Mode A..D 调用点，支持传感器内部 FPS 与 USB 轮询率独立解耦（断电持久，排除 Mode E）
                 for (int ci = 0; ci < MODE_CALL_SITES.GetLength(0); ci++)
                 {
                     uint callRt = MODE_CALL_SITES[ci, 0];

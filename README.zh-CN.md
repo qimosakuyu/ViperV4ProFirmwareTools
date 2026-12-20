@@ -15,7 +15,7 @@
   - 0B:86 实时寄存器读写钩子 + Block_A102 板载 Flash 掉电持久化
   - Mode A–D 退出自动重放、传感器内部 FPS 与 USB 轮询率解耦（2K/4K/8K/16K）
   - Landing Smooth（落地平滑）、Rest Deadzone（静止死区）、16K 高频锁相 / 自由异步切换
-- 配套调参软件：请直接使用原作者的 [ViperV4Pro-OpenConfig](https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig)（ViperV4ProOpenConfig.exe）。由于 Gen-3 50K 传感器寄存器表与 PAW3950 不同，切勿套用 PAW3950 的寄存器预设。
+- 配套调参软件：推荐使用基于原作者协议封装的纯 C 单文件驱动 [ViperV4ProConfig](https://github.com/qimosakuyu/ViperV4ProConfig)（支持大白话一键预设与 1-DPI 精调），或直接使用原作者的 [ViperV4Pro-OpenConfig](https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig)（ViperV4ProOpenConfig.exe）。由于 Gen-3 50K 传感器寄存器表与 PAW3950 不同，切勿套用 PAW3950 的寄存器预设。
 
 ## 离线复现与校验
 
