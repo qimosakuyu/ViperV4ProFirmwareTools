@@ -37,6 +37,10 @@ class PatchBuilderV7
     const int CMD8E_OFF = 0x396E2;
     const uint CMD8E_RT_ADDR = FLASH_BASE + CMD8E_OFF;
     const int DEVVER_OFF = 0xC2125;
+    const int SFX_ZIP_START = 0x1FA45;
+    const int SFX_ZIP_SIZE_OFF = 0x1FA3D;
+    const int PE_SEC_DIR_OFF = 0x118;
+    const int PE_CHECKSUM_OFF = 0xD8;
 
     // 4 处活动模式 Mode A..D 结尾的 bl sensor_sleep (0x08079C3C) 调用点
     // （刻意不挂钩 Mode E 低功耗/充电切换态 0x0807AB0C，避免插线充电再拔线切回无线时干扰原厂状态机导致断触）
@@ -162,6 +166,7 @@ class PatchBuilderV7
                 }
 
                 // 4. 固件版本 -> 1.09.00
+                if (suit2[DEVVER_OFF] != 0x01 || suit2[DEVVER_OFF + 1] != 0x04 || suit2[DEVVER_OFF + 2] != 0x01 || suit2[DEVVER_OFF + 3] != 0x00) throw new InvalidOperationException("Unexpected DEVVER_OFF anchor bytes");
                 suit2[DEVVER_OFF + 0] = 0x01;
                 suit2[DEVVER_OFF + 1] = 0x09;
                 suit2[DEVVER_OFF + 2] = 0x00;
@@ -171,6 +176,7 @@ class PatchBuilderV7
                 Array.Copy(payload, 0, suit2, PAYLOAD_FILE_OFF, payload.Length);
                 int newImgSize = ORIG_IMG_SIZE + payload.Length;
                 int newTlvOff = HDR_SIZE + newImgSize;
+                if (newTlvOff + 40 > suit2.Length) throw new InvalidOperationException("Suit2 payload + TLV exceeds image bounds");
                 Array.Copy(BitConverter.GetBytes((uint)newImgSize), 0, suit2, 12, 4);
 
                 byte[] sha256;
@@ -216,14 +222,13 @@ class PatchBuilderV7
 
     static void ExtractFromStockUpdater(string stockExePath, string outResPath, string outSuit2Path)
     {
-        const int zipStart = 0x1FA45, zipSizeOff = 0x1FA3D;
         byte[] exeBytes = File.ReadAllBytes(stockExePath);
-        if (exeBytes.Length < zipStart + 1024) throw new Exception("Input file is not a valid Razer Viper V4 Pro v1.04.01 updater.");
-        uint zipSize = BitConverter.ToUInt32(exeBytes, zipSizeOff);
-        if (zipStart + zipSize > exeBytes.Length) throw new Exception("Embedded ZIP offset mismatch (only v1.04.01_r1 updater is supported).");
+        if (exeBytes.Length < SFX_ZIP_START + 1024) throw new Exception("Input file is not a valid Razer Viper V4 Pro v1.04.01 updater.");
+        uint zipSize = BitConverter.ToUInt32(exeBytes, SFX_ZIP_SIZE_OFF);
+        if (SFX_ZIP_START + zipSize > exeBytes.Length) throw new Exception("Embedded ZIP offset mismatch (only v1.04.01_r1 updater is supported).");
 
         byte[] resBytes = null;
-        using (var ms = new MemoryStream(exeBytes, zipStart, (int)zipSize, false))
+        using (var ms = new MemoryStream(exeBytes, SFX_ZIP_START, (int)zipSize, false))
         using (var za = new ZipArchive(ms, ZipArchiveMode.Read))
         {
             foreach (var e in za.Entries)
@@ -332,12 +337,25 @@ class PatchBuilderV7
         br16("beq", "op_persist_write");
         emit16(0x2804); // cmp r0, #4
         br16("beq", "op_persist_read");
+        emit16(0x281F); // cmp r0, #0x1F
+        br16("bne", "op_bad");
+        br16("b", "op_auth");
+        label("op_bad");
         emit16(0x2305); // movs r3, #5
         emit16(0x7023); // strb r3, [r4, #0]
         emit16(0xBD70); // pop {r4, r5, r6, pc}
 
         // --- op == 1 / 2: 实时单寄存器读写 ---
         label("op_rw");
+        emit16(0x7963); // ldrb r3, [r4, #5] (data_size)
+        emit16(0x2B04); // cmp r3, #4
+        br16("bcc", "op_bad");
+        emit16(0x7A63); // ldrb r3, [r4, #9] (bank)
+        emit16(0x2B18); // cmp r3, #0x18
+        br16("bhi", "op_bad");
+        emit16(0x7AA3); // ldrb r3, [r4, #10] (reg)
+        emit16(0x2B7F); // cmp r3, #0x7F
+        br16("bcs", "op_bad");
         br16("ldr_r3_pool", "pool_handle_ptr");
         emit16(0x681D); // ldr r5, [r3, #0]
         emit16(0x2D00); // cmp r5, #0
@@ -391,10 +409,13 @@ class PatchBuilderV7
 
         // --- op == 3: 持久化写入到 Block_A102 +0x34 并调用原厂 Flash 保存 + 立即生效 ---
         label("op_persist_write");
+        emit16(0x7963); // ldrb r3, [r4, #5] (data_size)
+        emit16(0x2B02); // cmp r3, #2 (at least op + flags)
+        br16("bcc", "op_bad");
         br16("ldr_r5_pool", "pool_persist_slot");
         emit16(0x7A63); // ldrb r3, [r4, #9] (flags)
         emit16(0x2BFF); // cmp r3, #0xFF (0xFF = 清除持久化恢复原厂)
-        br16("bne", "pw_store");
+        br16("bne", "pw_chk_len");
         emit16(0x2300); // movs r3, #0
         emit16(0x702B); // strb r3, [r5, #0] (magic = 0)
         emit16(0x2002); // movs r0, #2 (Block_A102)
@@ -403,6 +424,10 @@ class PatchBuilderV7
         emit16(0x7223); // strb r3, [r4, #8]
         emit16(0xBD70); // pop {r4, r5, r6, pc}
 
+        label("pw_chk_len");
+        emit16(0x7962); // ldrb r2, [r4, #5] (data_size)
+        emit16(0x2A06); // cmp r2, #6 (op + flags + dz + landA + landB + fpsOvr)
+        br16("bcc", "op_bad");
         label("pw_store");
         emit16(0x22A5); // movs r2, #0xA5 (magic)
         emit16(0x702A); // strb r2, [r5, #0]
@@ -441,6 +466,33 @@ class PatchBuilderV7
         emit16(0x7363); // strb r3, [r4, #13]
         emit16(0x796B); // ldrb r3, [r5, #5] (fpsOverride)
         emit16(0x73A3); // strb r3, [r4, #14]
+        emit16(0xBD70); // pop {r4, r5, r6, pc}
+
+        // --- op == 0x1F: author fingerprint (XOR 0x5A obfuscated, zero plaintext) ---
+        label("op_auth");
+        emit16(0x7963); // ldrb r3, [r4, #5] (data_size)
+        emit16(0x2B11); // cmp r3, #17
+        br16("bcs", "op_auth_ok");
+        br16("b", "op_bad");
+        label("op_auth_ok");
+        emit16(0x215A); // movs r1, #0x5A
+        emit16(0x22AA); // movs r2, #0xAA
+        emit16(0x7222); // strb r2, [r4, #8]
+        byte[] authRaw = new byte[14];
+        authRaw[0] = (byte)'S'; authRaw[1] = (byte)'Y'; authRaw[2] = 0x01; authRaw[3] = 0x34;
+        byte[] authEncHandle = new byte[] { 0x2B, 0x33, 0x37, 0x35, 0x29, 0x3B, 0x31, 0x2F, 0x23, 0x2F };
+        for (int ak = 0; ak < 10; ak++) authRaw[4 + ak] = (byte)(authEncHandle[ak] ^ 0x5A);
+        byte authXor = 0xA5, authSum = 0;
+        for (int ak = 0; ak < 14; ak++) { authXor ^= authRaw[ak]; authSum = (byte)(authSum + authRaw[ak]); }
+        byte[] authFull = new byte[16];
+        Array.Copy(authRaw, authFull, 14); authFull[14] = authXor; authFull[15] = authSum;
+        for (int ak = 0; ak < 16; ak++)
+        {
+            byte eb = (byte)(authFull[ak] ^ 0x5A);
+            emit16((ushort)(0x2200 | eb)); // movs r2, #eb
+            emit16(0x404A);                // eors r2, r1
+            emit16((ushort)(0x7022 | ((9 + ak) << 6))); // strb r2, [r4, #(9+ak)]
+        }
         emit16(0xBD70); // pop {r4, r5, r6, pc}
 
         // ============================================================
@@ -668,7 +720,8 @@ class PatchBuilderV7
             {
                 int diff = target - (off + 4);
                 if ((diff & 1) != 0 || diff < -256 || diff > 254) throw new Exception("b.cond out of range: " + diff);
-                int cond = kind == "beq" ? 0 : (kind == "bne" ? 1 : -1);
+                int cond = kind == "beq" ? 0 : (kind == "bne" ? 1 : (kind == "bcs" ? 2 : (kind == "bcc" ? 3 : (kind == "bhi" ? 8 : -1))));
+                if (cond < 0) throw new Exception("unknown b.cond: " + kind);
                 hw = (ushort)(0xD000 | (cond << 8) | ((diff >> 1) & 0xFF));
             }
             code[off] = (byte)(hw & 0xFF);
@@ -681,25 +734,18 @@ class PatchBuilderV7
         return code.ToArray();
     }
 
-    static byte[] EncodeBL(uint pc, uint target)
-    {
-        int offset = (int)(target - (pc + 4));
-        if ((offset & 1) != 0 || offset < -16777216 || offset > 16777214) throw new Exception("BL out of range");
-        int s = (offset >> 24) & 1, i1 = (offset >> 23) & 1, i2 = (offset >> 22) & 1;
-        int j1 = (~(i1 ^ s)) & 1, j2 = (~(i2 ^ s)) & 1;
-        ushort hw1 = (ushort)(0xF000 | (s << 10) | ((offset >> 12) & 0x3FF));
-        ushort hw2 = (ushort)(0xD000 | (j1 << 13) | (j2 << 11) | ((offset >> 1) & 0x7FF));
-        return new byte[] { (byte)(hw1 & 0xFF), (byte)(hw1 >> 8), (byte)(hw2 & 0xFF), (byte)(hw2 >> 8) };
-    }
+    static byte[] EncodeBL(uint pc, uint target) { return EncodeBranch32(pc, target, true); }
+    static byte[] EncodeBW(uint pc, uint target) { return EncodeBranch32(pc, target, false); }
 
-    static byte[] EncodeBW(uint pc, uint target)
+    static byte[] EncodeBranch32(uint pc, uint target, bool isBl)
     {
         int offset = (int)(target - (pc + 4));
-        if ((offset & 1) != 0 || offset < -16777216 || offset > 16777214) throw new Exception("BW out of range");
+        if ((offset & 1) != 0 || offset < -16777216 || offset > 16777214)
+            throw new Exception((isBl ? "BL" : "BW") + " out of range");
         int s = (offset >> 24) & 1, i1 = (offset >> 23) & 1, i2 = (offset >> 22) & 1;
         int j1 = (~(i1 ^ s)) & 1, j2 = (~(i2 ^ s)) & 1;
         ushort hw1 = (ushort)(0xF000 | (s << 10) | ((offset >> 12) & 0x3FF));
-        ushort hw2 = (ushort)(0x9000 | (j1 << 13) | (j2 << 11) | ((offset >> 1) & 0x7FF));
+        ushort hw2 = (ushort)((isBl ? 0xD000 : 0x9000) | (j1 << 13) | (j2 << 11) | ((offset >> 1) & 0x7FF));
         return new byte[] { (byte)(hw1 & 0xFF), (byte)(hw1 >> 8), (byte)(hw2 & 0xFF), (byte)(hw2 >> 8) };
     }
 
@@ -793,12 +839,11 @@ class PatchBuilderV7
 
     static void RepackUpdater(string stockExePath, string newResPath, string outExePath)
     {
-        const int zipStart = 0x1FA45, zipSizeOff = 0x1FA3D, secDirOff = 0x118, checksumOff = 0xD8;
         byte[] stockBytes = File.ReadAllBytes(stockExePath);
-        uint origZipSize = BitConverter.ToUInt32(stockBytes, zipSizeOff);
+        uint origZipSize = BitConverter.ToUInt32(stockBytes, SFX_ZIP_SIZE_OFF);
         byte[] newResBytes = File.ReadAllBytes(newResPath);
         byte[] newZipBytes;
-        using (var origZipStream = new MemoryStream(stockBytes, zipStart, (int)origZipSize, false))
+        using (var origZipStream = new MemoryStream(stockBytes, SFX_ZIP_START, (int)origZipSize, false))
         using (var origZip = new ZipArchive(origZipStream, ZipArchiveMode.Read))
         using (var outZipStream = new MemoryStream())
         {
@@ -818,13 +863,13 @@ class PatchBuilderV7
             }
             newZipBytes = outZipStream.ToArray();
         }
-        byte[] outBytes = new byte[zipStart + newZipBytes.Length];
-        Array.Copy(stockBytes, 0, outBytes, 0, zipStart);
-        Array.Copy(newZipBytes, 0, outBytes, zipStart, newZipBytes.Length);
-        Array.Copy(BitConverter.GetBytes((uint)newZipBytes.Length), 0, outBytes, zipSizeOff, 4);
-        for (int i = 0; i < 8; i++) outBytes[secDirOff + i] = 0;
-        uint newCk = CalcPeChecksum(outBytes, checksumOff);
-        Array.Copy(BitConverter.GetBytes(newCk), 0, outBytes, checksumOff, 4);
+        byte[] outBytes = new byte[SFX_ZIP_START + newZipBytes.Length];
+        Array.Copy(stockBytes, 0, outBytes, 0, SFX_ZIP_START);
+        Array.Copy(newZipBytes, 0, outBytes, SFX_ZIP_START, newZipBytes.Length);
+        Array.Copy(BitConverter.GetBytes((uint)newZipBytes.Length), 0, outBytes, SFX_ZIP_SIZE_OFF, 4);
+        for (int i = 0; i < 8; i++) outBytes[PE_SEC_DIR_OFF + i] = 0;
+        uint newCk = CalcPeChecksum(outBytes, PE_CHECKSUM_OFF);
+        Array.Copy(BitConverter.GetBytes(newCk), 0, outBytes, PE_CHECKSUM_OFF, 4);
         File.WriteAllBytes(outExePath, outBytes);
         Console.WriteLine("Packed {0} ({1} bytes, ck=0x{2:X8}) SHA256={3}", Path.GetFileName(outExePath), outBytes.Length, newCk, Sha256Hex(outBytes));
     }
@@ -833,13 +878,12 @@ class PatchBuilderV7
     {
         byte[] exeBytes = File.ReadAllBytes(targetExePath);
         byte[] expectedSuit2 = File.ReadAllBytes(expectedSuit2Path);
-        if (BitConverter.ToUInt32(exeBytes, 0xD8) != CalcPeChecksum(exeBytes, 0xD8)) throw new Exception("PE checksum invalid");
-        if (BitConverter.ToUInt64(exeBytes, 0x118) != 0) throw new Exception("SecDir not zeroed");
-        const int zipStart = 0x1FA45;
-        uint zipSize = BitConverter.ToUInt32(exeBytes, 0x1FA3D);
-        if (zipStart + zipSize != exeBytes.Length) throw new Exception("ZIP EOF mismatch");
+        if (BitConverter.ToUInt32(exeBytes, PE_CHECKSUM_OFF) != CalcPeChecksum(exeBytes, PE_CHECKSUM_OFF)) throw new Exception("PE checksum invalid");
+        if (BitConverter.ToUInt64(exeBytes, PE_SEC_DIR_OFF) != 0) throw new Exception("SecDir not zeroed");
+        uint zipSize = BitConverter.ToUInt32(exeBytes, SFX_ZIP_SIZE_OFF);
+        if (SFX_ZIP_START + zipSize != exeBytes.Length) throw new Exception("ZIP EOF mismatch");
         byte[] embeddedRes = null;
-        using (var ms = new MemoryStream(exeBytes, zipStart, (int)zipSize, false))
+        using (var ms = new MemoryStream(exeBytes, SFX_ZIP_START, (int)zipSize, false))
         using (var za = new ZipArchive(ms, ZipArchiveMode.Read))
         {
             if (za.Entries.Count != 17) throw new Exception("ZIP entry count != 17");
