@@ -173,10 +173,11 @@ class PatchBuilderV7
                 suit2[DEVVER_OFF + 3] = 0x00;
 
                 // 5. 写入 payload 到 0xC97D8，并更新 MCUboot img_size 与 SHA-256 TLV
-                Array.Copy(payload, 0, suit2, PAYLOAD_FILE_OFF, payload.Length);
                 int newImgSize = ORIG_IMG_SIZE + payload.Length;
                 int newTlvOff = HDR_SIZE + newImgSize;
-                if (newTlvOff + 40 > suit2.Length) throw new InvalidOperationException("Suit2 payload + TLV exceeds image bounds");
+                if (newTlvOff < PAYLOAD_FILE_OFF || newTlvOff + 40 > 0xE5FE8 || newTlvOff + 40 > suit2.Length)
+                    throw new InvalidOperationException("Suit2 payload + TLV exceeds image bounds");
+                Array.Copy(payload, 0, suit2, PAYLOAD_FILE_OFF, payload.Length);
                 Array.Copy(BitConverter.GetBytes((uint)newImgSize), 0, suit2, 12, 4);
 
                 byte[] sha256;
@@ -225,7 +226,7 @@ class PatchBuilderV7
         byte[] exeBytes = File.ReadAllBytes(stockExePath);
         if (exeBytes.Length < SFX_ZIP_START + 1024) throw new Exception("Input file is not a valid Razer Viper V4 Pro v1.04.01 updater.");
         uint zipSize = BitConverter.ToUInt32(exeBytes, SFX_ZIP_SIZE_OFF);
-        if (SFX_ZIP_START + zipSize > exeBytes.Length) throw new Exception("Embedded ZIP offset mismatch (only v1.04.01_r1 updater is supported).");
+        if (zipSize == 0 || zipSize > (uint)(exeBytes.Length - SFX_ZIP_START)) throw new Exception("Embedded ZIP offset mismatch (only v1.04.01_r1 updater is supported).");
 
         byte[] resBytes = null;
         using (var ms = new MemoryStream(exeBytes, SFX_ZIP_START, (int)zipSize, false))
@@ -245,7 +246,9 @@ class PatchBuilderV7
             while (en.MoveNext())
             {
                 string k = (string)en.Key;
-                if (k.StartsWith("Suit2FWData")) chunks[int.Parse(k.Substring(11))] = (byte[])en.Value;
+                int idx;
+                if (k.StartsWith("Suit2FWData") && int.TryParse(k.Substring(11), out idx) && idx >= 0 && idx < chunks.Length)
+                    chunks[idx] = (byte[])en.Value;
             }
         }
         using (var ms = new MemoryStream())
@@ -428,6 +431,13 @@ class PatchBuilderV7
         emit16(0x7962); // ldrb r2, [r4, #5] (data_size)
         emit16(0x2A06); // cmp r2, #6 (op + flags + dz + landA + landB + fpsOvr)
         br16("bcc", "op_bad");
+        emit16(0x2218); // movs r2, #0x18 (bit3|bit4 mutually exclusive)
+        emit16(0x401A); // ands r2, r3
+        emit16(0x2A18); // cmp r2, #0x18
+        br16("beq", "op_bad");
+        emit16(0x7B62); // ldrb r2, [r4, #13] (fpsOverride)
+        emit16(0x2A04); // cmp r2, #4
+        br16("bhi", "op_bad");
         label("pw_store");
         emit16(0x22A5); // movs r2, #0xA5 (magic)
         emit16(0x702A); // strb r2, [r5, #0]

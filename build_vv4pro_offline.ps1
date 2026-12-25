@@ -9,5 +9,6 @@ $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { throw ".NET Framework 4.x csc.exe not found" }
 & $csc /nologo /optimize+ /out:PatchBuilderV7.exe PatchBuilderV7.cs /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-.\PatchBuilderV7.exe $StockUpdaterExe $OutDir
+New-Item -ItemType Directory -Force -Path "$OutDir" | Out-Null
+.\PatchBuilderV7.exe "$StockUpdaterExe" "$OutDir"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

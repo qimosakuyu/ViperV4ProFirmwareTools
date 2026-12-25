@@ -1,6 +1,6 @@
 # Razer Viper V4 Pro (Focus Pro 50K Gen-3) 技术逆向与持久化架构说明
 
-本文档记录对 **Razer Viper V4 Pro**（有线 `PID 0x00E5` / 无线接收器 `PID 0x00E6`）固件 `v1.04.01_r1`（`Suit2.bin`，942,080 B）及 **Focus Pro 50K Gen-3** 光学传感器（芯片 Product ID `0x5A`）的静态分析与真机实测结果。
+本文档记录对 **Razer Viper V4 Pro**（有线 `PID 0x00E5` / 无线接收器 `PID 0x00E6`）固件 `v1.04.01_r1`（`Suit2.bin`，942,080 B）及 **Focus Pro 50K Gen-3** 光学传感器（芯片 Product ID `0x5A`）的静态分析结果与上游开源研究结论（本地尚未完成真机实测确认，见 `release-checksums.json` 中 `"local_physical_confirmation": false`）。
 
 ---
 
