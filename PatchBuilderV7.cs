@@ -442,15 +442,23 @@ class PatchBuilderV7
         emit16(0x716B); // strb r3, [r5, #5]
         emit16(0x2002); // movs r0, #2 (Block_A102 -> 自动算 CRC16 并写板载 Flash!)
         emitBL(ADDR_FLASH_SAVE);
+        br16("ldr_r3_pool", "pool_handle_ptr");
+        emit16(0x681B); // ldr r3, [r3, #0]
+        emit16(0x2B00); // cmp r3, #0
+        br16("beq", "pw_skip_apply");
         emitBL(ADDR_SENSOR_WAKE);
         blLocal("apply_persistent_cfg");
         emitBL(ADDR_SENSOR_SLEEP);
+        label("pw_skip_apply");
         emit16(0x23AA); // movs r3, #0xAA
         emit16(0x7223); // strb r3, [r4, #8]
         emit16(0xBD70); // pop {r4, r5, r6, pc}
 
         // --- op == 4: 读取当前持久化配置 ---
         label("op_persist_read");
+        emit16(0x7963); // ldrb r3, [r4, #5] (data_size)
+        emit16(0x2B07); // cmp r3, #7
+        br16("bcc", "op_bad");
         br16("ldr_r5_pool", "pool_persist_slot");
         emit16(0x23AA); // movs r3, #0xAA
         emit16(0x7223); // strb r3, [r4, #8]
@@ -514,6 +522,8 @@ class PatchBuilderV7
         label("apply_persistent_cfg");
         emit16(0xB5F0); // push {r4, r5, r6, r7, lr}
         emit16(0xB081); // sub sp, #4 (temp byte @ [sp, #0], 栈 24 字节 8B 对齐!)
+        emit16(0x2000); // movs r0, #0
+        emit16(0x9000); // str r0, [sp, #0]
         br16("ldr_r5_pool", "pool_persist_slot");
         emit16(0x7828); // ldrb r0, [r5, #0] (magic)
         emit16(0x28A5); // cmp r0, #0xA5
@@ -533,6 +543,8 @@ class PatchBuilderV7
         emit16(0x2140); // movs r1, #0x40
         emit16(0x466A); // mov r2, sp
         emitBL(ADDR_SENSOR_READ);
+        emit16(0x2800); // cmp r0, #0
+        br16("bne", "apc_56");
         emit16(0x9800); // ldr r0, [sp, #0]
         emit16(0x227F); // movs r2, #0x7F
         emit16(0x4002); // ands r2, r0
@@ -546,6 +558,7 @@ class PatchBuilderV7
         emit16(0x2140); // movs r1, #0x40
         emitBL(ADDR_SENSOR_WRITE);
 
+        label("apc_56");
         // 2) bank 0 reg 0x56 = (flags & 2) ? 0x0D : 0x00
         emit16(0x2200); // movs r2, #0
         emit16(0x2302); // movs r3, #2
@@ -560,6 +573,8 @@ class PatchBuilderV7
         // 3) bank 5 reg 0x44 bit6 = flags & 4
         emit16(0x4620); emit16(0x217F); emit16(0x2205); emitBL(ADDR_SENSOR_WRITE);
         emit16(0x4620); emit16(0x2144); emit16(0x466A); emitBL(ADDR_SENSOR_READ);
+        emit16(0x2800); // cmp r0, #0
+        br16("bne", "apc_66b");
         emit16(0x9800); // ldr r0, [sp, #0]
         emit16(0x22BF); // movs r2, #0xBF
         emit16(0x4002); // ands r2, r0
@@ -571,9 +586,12 @@ class PatchBuilderV7
         label("apc_544_w");
         emit16(0x4620); emit16(0x2144); emitBL(ADDR_SENSOR_WRITE);
 
+        label("apc_66b");
         // 4) bank 6 reg 0x6B low6 = [r5, #2] & 0x3F
         emit16(0x4620); emit16(0x217F); emit16(0x2206); emitBL(ADDR_SENSOR_WRITE);
         emit16(0x4620); emit16(0x216B); emit16(0x466A); emitBL(ADDR_SENSOR_READ);
+        emit16(0x2800); // cmp r0, #0
+        br16("bne", "apc_c4d");
         emit16(0x9800); // ldr r0, [sp, #0]
         emit16(0x22C0); // movs r2, #0xC0
         emit16(0x4002); // ands r2, r0
@@ -583,6 +601,7 @@ class PatchBuilderV7
         emit16(0x431A); // orrs r2, r3
         emit16(0x4620); emit16(0x216B); emitBL(ADDR_SENSOR_WRITE);
 
+        label("apc_c4d");
         // 5) bank 12 reg 0x4D = [r5, #3]
         emit16(0x4620); emit16(0x217F); emit16(0x220C); emitBL(ADDR_SENSOR_WRITE);
         emit16(0x4620); emit16(0x214D); emit16(0x78EA); emitBL(ADDR_SENSOR_WRITE); // ldrb r2, [r5, #3]
@@ -597,11 +616,15 @@ class PatchBuilderV7
         emit16(0x4233); // tst r3, r6
         br16("beq", "apc_chk_16k");
         emit16(0x4620); emit16(0x2140); emit16(0x466A); emitBL(ADDR_SENSOR_READ); // read b24:0x40
+        emit16(0x2800); // cmp r0, #0
+        br16("bne", "apc_b0_restore");
         emit16(0x9800); // ldr r0, [sp, #0]
         emit16(0xB2C0); // uxtb r0, r0
         emit16(0x2841); // cmp r0, #0x41 (仅在锁相运行态下切换为异步)
         br16("bne", "apc_b0_restore");
         emit16(0x4620); emit16(0x2141); emit16(0x466A); emitBL(ADDR_SENSOR_READ); // read b24:0x41
+        emit16(0x2800); // cmp r0, #0
+        br16("bne", "apc_b0_restore");
         emit16(0x9800); // ldr r0, [sp, #0]
         emit16(0xB2C0); // uxtb r0, r0
         emit16(0x2811); // cmp r0, #0x11 (仅在 8K Mode A 下执行自由异步，绝不破坏 4K=0x12 / 2K=0x13 / 1K=0x14!)
@@ -622,11 +645,15 @@ class PatchBuilderV7
         emit16(0x4233); // tst r3, r6
         br16("beq", "apc_b0_restore");
         emit16(0x4620); emit16(0x2140); emit16(0x466A); emitBL(ADDR_SENSOR_READ); // read b24:0x40
+        emit16(0x2800); // cmp r0, #0
+        br16("bne", "apc_b0_restore");
         emit16(0x9800); // ldr r0, [sp, #0]
         emit16(0xB2C0); // uxtb r0, r0
         emit16(0x2841); // cmp r0, #0x41 (必须已处于锁相运行态)
         br16("bne", "apc_b0_restore");
         emit16(0x4620); emit16(0x2141); emit16(0x466A); emitBL(ADDR_SENSOR_READ); // read b24:0x41
+        emit16(0x2800); // cmp r0, #0
+        br16("bne", "apc_b0_restore");
         emit16(0x9800); // ldr r0, [sp, #0]
         emit16(0xB2C0); // uxtb r0, r0
         emit16(0x2811); // cmp r0, #0x11 (仅在 8K 锁相下升级到 16K，绝不干扰 1K/2K/4K!)
