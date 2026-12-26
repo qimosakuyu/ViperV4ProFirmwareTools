@@ -11,7 +11,7 @@
 
 ## 硬件与功能概览（源自原作者 v1.09.00 Persistent Livehook）
 
-- **目标硬件**：Razer Viper V4 Pro（毒蝰 V4 Pro，有线 USB `0x00E5` / 无线接收器 `0x00E6`，Focus Pro 50K Gen-3 传感器，PID `0x5A`）
+- **目标硬件**：Razer Viper V4 Pro（毒蝰 V4 Pro，有线 USB `0x00E5` / 无线接收器 `0x00E6`，Focus Pro 50K Gen-3 传感器，Chip ID `0x5A`）
 - **官方基线**：`ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe`
 - **核心能力**：
   - `0B:86` 实时寄存器读写钩子 + `Block_A102` 板载 Flash 掉电持久化（换电脑、关驱动照样生效）
