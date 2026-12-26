@@ -8,23 +8,23 @@
 - **官方基线固件 / Stock Base Firmware**: v1.04.01_r1
 - **配套仓库 / Companion Repo**: https://github.com/qimosakuyu/ViperV4ProConfig
 - **开源协议 / License**: 原样保留原作者 Qiye-Theideamaker 的非商用/禁止转卖/署名协议（LICENSE） (Preserves Qiye-Theideamaker Non-Commercial, No-Repost, Attribution-Required License (LICENSE) verbatim)
-- **开源致谢 / Upstream Attribution**: 本项目基于原作者 Qiye-Theideamaker（https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig）的开源固件补丁与 Gen-3 协议方案二次构建，原作者为 Qiye-Theideamaker，仅作离线打包与回滚包配套。致敬开源。
-  - *EN*: Derived from original author Qiye-Theideamaker (https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig). All credit for the Focus Pro 50K Gen-3 protocol and livehook patch belongs to Qiye-Theideamaker.
+- **开源致谢 / Upstream Attribution**: 本项目基于原作者 Qiye-Theideamaker 与 loannes（https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig）的开源固件补丁与 Gen-3 协议方案二次构建，原作者为 Qiye-Theideamaker，仅作离线打包与回滚包配套。致敬开源。
+  - *EN*: Derived from original co-authors Qiye-Theideamaker & loannes (https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig). All credit for the Focus Pro 50K Gen-3 protocol and livehook patch belongs to Qiye-Theideamaker.
 
 ## 2. 功能详解（开/关对比 + 专业术语 + 大白话 + English）
 
 ### 2.1 0B:86 实时 SPI 寄存器通道 / 0B:86 Livehook SPI Bridge
 
 - **开了有什么用（ON）**: 刷入魔改解放固件：在原厂固件的厂商自定义 HID 命令 0B:86 上挂载安全白名单转发钩子，允许开源驱动实时读取和微调光学传感器底层寄存器，同时完整保留原厂无线/有线协议与雷云基础兼容。
-- **关了有什么用（OFF）**: 刷回官方回滚包（Stock Rollback）：彻底清除魔改补丁，恢复 100% 雷蛇官方原版二进制固件，版本号递增以绕过降级拦截，随时一键回退。
+- **关了有什么用（OFF）**: 刷回官方回滚包（Stock Rollback）：彻底清除魔改补丁，写入离线校验一致的官方原版代码段（版本号递增以配合更新器流程，实机是否允许恢复以设备实际校验为准）。
 - **专业术语说明**: 通过离线二进制差分与 Thumb/ARM 机器码注入，在 MCU 的 HID 报告分派路径中拦截 0B:86 私有子命令并路由至片上 SPI 传感器读写接口（带安全白名单与状态码校验）；配套回滚包仅保留原厂原始代码段并微调版本号以便官方刷写器直接覆盖还原。
-- **大白话说明**: 官方固件把传感器很多隐藏开关锁死了，不让软件改。刷入魔改固件相当于给鼠标开了一扇安全的后门，让我们自己的轻量纯 C 驱动能直接调底层开关；不想玩了直接双击回滚包，一分钟恢复成 100% 官方原厂。
-- **English Guide**: **Unlocked Livehook Firmware:** Injects a whitelisted 0B:86 HID-to-SPI bridge into the stock MCU firmware so lightweight open-source drivers can tune sensor registers directly without breaking stock USB/RF functions. **Stock Rollback:** Restores 100% unmodified official Razer firmware code cleanly.
+- **大白话说明**: 官方固件把传感器很多隐藏开关锁死了，不让软件改。刷入魔改固件相当于给鼠标开了一扇安全的后门，让我们自己的轻量纯 C 驱动能直接调底层开关；不想用时可运行配套回滚包刷回原厂代码段（注：离线校验一致，实机回滚行为需自行验证）。
+- **English Guide**: **Unlocked Livehook Firmware:** Injects a whitelisted 0B:86 HID-to-SPI bridge into the stock MCU firmware so lightweight open-source drivers can tune sensor registers directly without breaking stock USB/RF functions. **Stock Rollback:** Writes offline-verified stock Razer firmware code sections (physical rollback behavior unverified on hardware).
 
 ### 2.2 板载 Flash 掉电持久化 / Onboard Flash Persistence (Block_A102)
 
 - **开了有什么用（ON）**: 点击写入 Flash（op=3 保存）：把当前所有 Gen-3 底层寄存器参数永久烧录进鼠标主控的 Block_A102 扇区；拔线、关机、换电脑、不开任何驱动都会自动生效。
-- **关了有什么用（OFF）**: 不写 Flash（仅 RAM 临时生效）或点击清除（op=3 0xFF）：只做临时测试，鼠标重启或断电后自动恢复出厂默认，安全试错零风险。
+- **关了有什么用（OFF）**: 不写 Flash（仅 RAM 临时生效）或点击清除（op=3 0xFF）：只做临时测试，鼠标重启或断电后自动恢复出厂默认，适合临时验证（请仍遵循离线研究风险提示）。
 - **专业术语说明**: 通过魔改固件新增的 0B:86 op=3/op=4 指令，将打包后的寄存器配置结构体（flags/deadzone/landing/fpsOverride）写入主控片上 Flash 的 Block_A102 保留块（含 0xA5 有效魔数），每次 MCU 上电或传感器复位后由固件自动重放。
 - **大白话说明**: 普通改寄存器关机就没了；开了板载持久化就是直接写进鼠标肚子里，去网吧、换电脑、彻底关掉驱动，你的魔改参数照样全生效。想试手感时先别写 Flash，试满意了再点保存。
 - **English Guide**: **Save to Flash (op=3):** Permanently stores Gen-3 register overrides in MCU onboard Flash (Block_A102, magic 0xA5) so settings survive power cycles, reboots, and driver-free PCs. **RAM-Only / Clear (op=3 0xFF):** Safe temporary testing that resets to stock on reboot.
@@ -89,19 +89,19 @@
 
 ### 中文刷写与回滚步骤
 1. 本仓库遵循零专有文件分发原则，**不在 Releases 分发预打包 EXE**。请先自备对应型号的雷蛇官方原版升级器，在本机运行 `build_vv4pro_offline.ps1` 合成解锁包与官方回滚包，并核对 `release-checksums.json` 中的 SHA-256。
-2. **关闭所有鼠标软件并有线直连**：刷写前请先完全退出 **Razer Synapse（雷云）**、**RazerConfig** 以及其他所有鼠标控制软件，避免占用 USB HID 通道；按更新器提示先关闭鼠标电源，再用随附 USB 线将鼠标直连电脑主板后置 USB 口（不要经过不稳定拓展坞）。
-3. **只点右侧「鼠标」更新，严禁点左侧或接收器**：打开双设备更新器后，**只选择并点击右侧的鼠标本体进行更新，绝对不要点击左侧或无线接收器（Dongle）**（本项目补丁仅修改鼠标固件，接收器固件 100% 未动）；刷写过程中切勿拔线或断电。
-4. **刷完直接关闭即可**：进度条走完 **1% → 100%** 并自动重启后，**无论界面显示「更新完成」还是重新退回「需要更新。」，都直接关闭更新器即可继续使用**（Unlock 包已同步更新内部版本号，正常应显示「更新完成」；**Rollback 官方回滚包**为保持原厂代码未改内部版本号，刷完退回「需要更新。」属正常现象）。
-5. **验证与使用**：打开配套轻量驱动 **RazerConfig**（https://github.com/qimosakuyu/RazerConfig），修改任意高级传感器项并点击「应用」，看到底部提示「已回读确认」即代表解锁固件已生效（切勿仅凭固件版本号判断是否刷成功）。
+2. **关闭所有鼠标软件并有线直连**：刷写前请先完全退出 **Razer Synapse（雷云）**、**ViperV4ProConfig** / **RazerConfig** 以及其他所有鼠标控制软件，避免占用 USB HID 通道；按更新器提示先关闭鼠标电源，再用随附 USB 线将鼠标直连电脑主板后置 USB 口（不要经过不稳定拓展坞）。
+3. **按官方更新器指引连接设备**：将鼠标与接收器直连主板后置 USB 口并按更新器提示操作（本项目仅改动鼠标端主控补丁，**不会修改接收器固件**）；刷写过程中切勿拔线或断电。
+4. **刷完直接关闭即可**：进度条走完 **1% → 100%** 并自动重启后，**无论界面显示「更新完成」还是重新退回「需要更新。」，都直接关闭更新器即可继续使用**（Unlock 包已同步更新内部版本号，正常应显示「更新完成」；**Rollback 官方回滚包**将版本号递增至 `v1.09.01` 以绕过降级拦截，同时还原原厂代码段；实机是否允许降级恢复以设备实际反馈为准）。
+5. **验证与使用**：打开配套轻量驱动 **ViperV4ProConfig**（https://github.com/qimosakuyu/ViperV4ProConfig），修改任意高级传感器项并点击「应用」，看到底部提示「已回读确认」即代表解锁固件已生效（切勿仅凭固件版本号判断是否刷成功）。
 6. **一键回滚官方原厂**：任何时候想恢复原厂固件，关闭所有鼠标软件后运行配套的 `Rollback` / `StockRollback` 官方回滚包，同样只刷鼠标端，进度走到 100% 重启后关闭更新器即可刷回离线校验一致的官方代码段（实机是否允许降级及恢复需自行验证）。
 
 ### English Flashing & Rollback Guide
 1. Following our zero-vendor-binary policy, **no pre-built EXE is distributed in Releases**. Obtain the official Razer stock updater independently, run `build_vv4pro_offline.ps1` locally to synthesize the unlock and rollback updaters, and verify SHA-256 checksums against `release-checksums.json`.
 2. **Close all mouse software & connect wired directly**: Fully exit **Razer Synapse**, **RazerConfig**, and any other mouse utilities before flashing. Power the mouse off if prompted, then plug it directly into a motherboard rear USB port with the stock USB cable (avoid unstable USB hubs).
-3. **Update the right-side Mouse tab ONLY — NEVER touch the left/Dongle side**: On dual-device updaters, **only select and update the mouse on the right; never click Update on the left/dongle side** (patches modify mouse firmware only; dongle firmware is 100% untouched). Never unplug during flashing.
-4. **Close the updater once 100% finishes**: After progress runs **1% → 100%** and the mouse reboots, **close the updater regardless of whether it says "Update Complete" or loops back to "Update Required"** (The Unlock build bumps internal version bytes and should show "Update Complete"; the **Rollback** package keeps unmodified stock version bytes, so looping back to "Update Required" after rollback is normal.)
-5. **Verify & configure**: Open **RazerConfig** (https://github.com/qimosakuyu/RazerConfig), apply an advanced sensor setting, and confirm readback verification succeeds (do not rely on the displayed firmware version alone).
-6. **Stock Rollback**: To restore 100% unmodified official firmware at any time, close all mouse software, run the companion `Rollback` / `StockRollback` updater for the mouse only, and close the updater once 100% completes and the mouse reboots.
+3. **Follow the official updater connection flow**: Connect directly to a motherboard rear USB port and follow updater prompts (patches modify mouse MCU code only; dongle firmware is untouched). Never unplug during flashing.
+4. **Close the updater once 100% finishes**: After progress runs **1% → 100%** and the mouse reboots, **close the updater regardless of whether it says "Update Complete" or loops back to "Update Required"** (The Unlock build bumps internal version bytes and should show "Update Complete"; the **Rollback** package bumps the version to `v1.09.01` to bypass downgrade checks while restoring stock code sections; actual hardware rollback behavior is unverified.)
+5. **Verify & configure**: Open **ViperV4ProConfig** (https://github.com/qimosakuyu/ViperV4ProConfig), apply an advanced sensor setting, and confirm readback verification succeeds (do not rely on the displayed firmware version alone).
+6. **Stock Rollback**: To revert to stock code sections, close all mouse software and run the companion `v1.09.01_StockRollback` updater; offline payload hashes match stock sections, while real-hardware rollback remains unverified.
 
 > **验证说明 / Verification Notice**: 所有构建、反汇编/模拟测试及校验均在离线环境完成；未标注实机验证的版本默认 `physical_confirmation: false`，刷机前请务必保留对应官方回滚包。 / All builds, emulation tests, and checksum audits are performed offline; unless explicitly stated otherwise, `physical_confirmation: false`—always keep the stock rollback package on hand.
 

@@ -5,7 +5,7 @@
 > **开源致敬与原作者声明（重要）**
 >
 > - **原作者**：**Qiye-Theideamaker**
-> - **原始仓库**：https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig
+> - **原始仓库**：https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig (co-authors: Qiye-Theideamaker & loannes)
 > - 本仓库并非原创逆向成果，核心技术工作（Viper V4 Pro Suit2.bin MCUboot 结构分析、Focus Pro 50K Gen-3 寄存器映射、40 拍 Frame Sync 锁相分析、Block_A102 板载掉电持久化架构及 PatchBuilderV7.cs）**全部归功于原作者 Qiye-Theideamaker**。
 > - 本仓库原样保留原作者 `LICENSE`（个人非商业使用、必须清晰署名并保留原仓库链接、衍生作品同协议共享，严禁商用或去署名搬运）。
 
