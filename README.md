@@ -1,5 +1,8 @@
 # ViperV4ProFirmwareTools
 
+> [!CAUTION]
+> **刷写安全红线 / Flashing Safety Redline**：刷写前务必关闭 Synapse 与所有鼠标驱动，并用有线直连主板 USB 接口——**严禁点击左侧「接收器 / Dongle」页签更新，仅允许点击右侧「鼠标 / Mouse」页签更新**（本仓库仅修改鼠标本体固件，误刷接收器极易导致无线接收器变砖）。进度到达 100% 后直接关闭更新器即可。
+
 > **下载前必看 / Before Downloading**：本仓库遵守零厂商专有分发原则，**Releases 中只放 SHA-256 校验文件，不提供现成 EXE**。请先从[雷蛇官方支持页](https://mysupport.razer.com)下载对应型号的原版升级器，再按下方命令在自己电脑上离线合成解锁包与回滚包。
 
 **ViperV4ProFirmwareTools 毒蝰 V4 Pro 固件解放与持久化工具箱**  
@@ -14,12 +17,12 @@
 - **Sensor / 传感器**: Focus Pro 50K Gen-3 (Chip ID 0x5A)
 - **Stock Base / 官方基线**: v1.04.01_r1（离线构建产物为 `v1.09.00_livehook_persist` 解锁包与 `v1.09.01_StockRollback` 回滚包）
 - **Companion Driver / 配套驱动**: https://github.com/qimosakuyu/ViperV4ProConfig
-- **License / 协议**: 原样保留原作者 Qiye-Theideamaker 的非商用/禁止转卖/署名协议（LICENSE）
+- **License / 协议**: 原样保留原作者 Qiye-Theideamaker & loannes 的非商用/禁止转卖/署名协议（LICENSE）
 
 ## 开源致谢 / Upstream Attribution
 
-- 本项目基于原作者 Qiye-Theideamaker（https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig (co-authors: Qiye-Theideamaker & loannes)）的开源固件补丁与 Gen-3 协议方案二次构建，原作者为 Qiye-Theideamaker，仅作离线打包与回滚包配套。致敬开源。
-- Derived from original author Qiye-Theideamaker (https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig). All credit for the Focus Pro 50K Gen-3 protocol and livehook patch belongs to Qiye-Theideamaker.
+- 本项目基于原作者 Qiye-Theideamaker & loannes（https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig）的开源固件补丁与 Gen-3 协议方案二次构建，原作者为 Qiye-Theideamaker & loannes，仅作离线打包与回滚包配套。致敬开源。
+- Derived from original author Qiye-Theideamaker & loannes (https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig). All credit for the Focus Pro 50K Gen-3 protocol and livehook patch belongs to Qiye-Theideamaker & loannes.
 
 ## 核心解锁功能速览 / Key Features at a Glance
 
