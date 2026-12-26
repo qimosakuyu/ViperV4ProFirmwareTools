@@ -37,7 +37,7 @@
    ```powershell
    .\build_vv4pro_offline.ps1 -StockUpdaterExe "C:\path\to\ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe"
    ```
-3. **核对 SHA-256 后直连刷写**：核对下方指纹一致后，关闭雷云（Razer Synapse），将接收器与鼠标直连主板 USB 口依次刷写；刷完配合 [ViperV4ProConfig](https://github.com/qimosakuyu/ViperV4ProConfig) 调参。想恢复原厂时随时运行生成的 `StockRollback` 回滚包即可 100% 还原。
+3. **核对 SHA-256 后直连刷写**：核对下方指纹一致后，关闭雷云（Razer Synapse），将接收器与鼠标直连主板 USB 口依次刷写；刷完配合 [ViperV4ProConfig](https://github.com/qimosakuyu/ViperV4ProConfig) 调参。离线构建的 `StockRollback` 回滚包与官方原厂代码段逐字节一致（`physical_confirmation = false`，未做真机实测，实机降级与恢复需自行验证）。
 
 ## 本地离线构建产物校验和（SHA-256）
 
@@ -55,6 +55,16 @@
 2. **为什么毒蝰 V4 Pro 锁相最高是 16K 而不是 20K？**  
    Focus Pro 50K Gen-3（芯片 ID `0x5A`）使用 `b24:0x41` 硬件分频器锁相到 16K 基准拍（`0x10`=16K `/1` 到顶，`0x11`=8K，`0x12`=4K，`0x13`=2K，`0x14`=1K），强写未定义字节会失锁；想突破 16K 锁相请直接使用 **④ 自由异步裸感**。
 3. **刷完后还能恢复 100% 官方原厂固件吗？**  
-   可以。离线构建脚本会同步生成 `ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.01_StockRollback.exe` 回滚包，随时运行即可还原官方原厂代码段。
+   可以。离线构建脚本会同步生成 `ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.01_StockRollback.exe` 回滚包，其内嵌官方原厂代码段已做离线字节与校验和核对（实机降级与恢复需自行验证，切勿拿唯一主力鼠标盲刷）。
 
-更多中英对照寄存器详解与真机调参说明，见 [README.md](./README.md) 与 [USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md)。
+更多中英对照寄存器详解与离线验证说明，见 [README.md](./README.md) 与 [USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md)。
+
+> **离线验证与风险底线（`physical_confirmation = false`）**：离线仿真与字节校验通过**不等于真机实测通过**。请务必同时生成并保留官方回滚包，切勿拿唯一主力鼠标盲刷未经真机验证的实验固件。
+
+<!-- LEGAL-NOTICE:START -->
+## 安全红线与免责声明 / Safety Redline & Disclaimer
+- **刷前四项自检**：① 核对精确型号与 USB PID（严禁跨型号混刷）；② 校验文件 SHA-256；③ 备好原厂回滚包；④ 知晓刷写可能导致保修失效或设备变砖，风险自担。
+- **非官方与零原厂二进制 / Non-Affiliation & No Binaries**：独立社区研究项目，与 Razer Inc. 无隶属关系，不含亦不分发任何受版权保护的原厂固件镜像；依据本仓 [LICENSE](LICENSE)（非商用许可）按原样（AS-IS）提供，反作弊与赛事合规由用户自负。
+- **免费防骗 / Free & Anti-Scam**：完整源码与脚本均在 GitHub 免费获取，严禁商用与二手平台付费倒卖；作者不提供付费售后，请警惕二次打包篡改。
+- **权利人通道与完整条款 / Contact & Full Terms**：权利人如有异议请通过 [GitHub Issues](https://github.com/qimosakuyu/ViperV4ProFirmwareTools/issues) 联系核实处理；完整条款见 [DISCLAIMER.md](https://github.com/qimosakuyu/qimosakuyu/blob/main/DISCLAIMER.md)。
+<!-- LEGAL-NOTICE:END -->
