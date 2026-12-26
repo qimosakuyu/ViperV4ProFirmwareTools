@@ -14,5 +14,11 @@
       "bytes": 7530246,
       "sha256": "8ffb3aec005d061d96a434350d39062e7ca659594092bdbffec35e9583a513ef"
     }
+  },
+  "builder": {
+    "PatchBuilderV7.exe": {
+      "bytes": 31744,
+      "sha256": "3408de06fce8f3daa987e06c66f1657d4a7971efbcc9b54a36f28eeb2bf87cb3"
+    }
   }
 }
