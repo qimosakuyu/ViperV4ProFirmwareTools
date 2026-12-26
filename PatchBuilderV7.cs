@@ -330,7 +330,19 @@ class PatchBuilderV7
         // ============================================================
         // 函数 1: cmd 0x86 handler (op=1 write, 2 read, 3 persist+apply, 4 read persist)
         // r4 = 0x04008670, 栈已由 Class 11 push {r4, r5, r6, lr}
+        // First filter cmd_id ([r4, #7]): only 0x86 enters livehook; stock 0x8E executes original code!
         // ============================================================
+        emit16(0x79E0); // ldrb r0, [r4, #7] (cmd_id)
+        emit16(0x2886); // cmp r0, #0x86
+        br16("beq", "cmd86_entry");
+        emit16(0x2304); // movs r3, #4 (exact stock cmd 0x8E code)
+        emit16(0x60A3); // str r3, [r4, #8]
+        emit16(0x2312); // movs r3, #0x12
+        emit16(0x021B); // lsls r3, r3, #8 (0x1200)
+        emit16(0x3308); // adds r3, #0x08  (0x1208 — exact stock cmd 0x8E value in pure 16-bit Thumb)
+        emit16(0x81A3); // strh r3, [r4, #0xC]
+        emitBW(0x080555FEu); // b.w Class 11 common exit
+        label("cmd86_entry");
         emit16(0x7A20); // ldrb r0, [r4, #8] (op)
         emit16(0x2801); // cmp r0, #1
         br16("beq", "op_rw");
@@ -637,8 +649,11 @@ class PatchBuilderV7
         br16("bne", "apc_b0_restore");
         emit16(0x9800); // ldr r0, [sp, #0]
         emit16(0xB2C0); // uxtb r0, r0
-        emit16(0x2811); // cmp r0, #0x11 (仅在 8K Mode A 下执行自由异步，绝不破坏 4K=0x12 / 2K=0x13 / 1K=0x14!)
+        emit16(0x2811); // cmp r0, #0x11 (8K Mode A)
+        br16("beq", "apc_async_do");
+        emit16(0x2810); // cmp r0, #0x10 (also allow transitioning from 16K Lock -> Free Async!)
         br16("bne", "apc_b0_restore");
+        label("apc_async_do");
         emit16(0x4620); emit16(0x2140); emit16(0x2200); emitBL(ADDR_SENSOR_WRITE); // b24:0x40 = 0x00
         emit16(0x4620); emit16(0x2141); emit16(0x2211); emitBL(ADDR_SENSOR_WRITE); // b24:0x41 = 0x11
         emit16(0x4620); emit16(0x2146); emit16(0x2200); emitBL(ADDR_SENSOR_WRITE); // b24:0x46 = 0x00
@@ -651,9 +666,6 @@ class PatchBuilderV7
         br16("b", "apc_b0_restore");
 
         label("apc_chk_16k");
-        emit16(0x2308); // movs r3, #0x08 (oc16k)
-        emit16(0x4233); // tst r3, r6
-        br16("beq", "apc_b0_restore");
         emit16(0x4620); emit16(0x2140); emit16(0x466A); emitBL(ADDR_SENSOR_READ); // read b24:0x40
         emit16(0x2800); // cmp r0, #0
         br16("bne", "apc_b0_restore");
@@ -666,9 +678,17 @@ class PatchBuilderV7
         br16("bne", "apc_b0_restore");
         emit16(0x9800); // ldr r0, [sp, #0]
         emit16(0xB2C0); // uxtb r0, r0
+        emit16(0x2308); // movs r3, #0x08 (oc16k)
+        emit16(0x4233); // tst r3, r6
+        br16("beq", "apc_restore_8k");
         emit16(0x2811); // cmp r0, #0x11 (仅在 8K 锁相下升级到 16K，绝不干扰 1K/2K/4K!)
         br16("bne", "apc_b0_restore");
         emit16(0x4620); emit16(0x2141); emit16(0x2210); emitBL(ADDR_SENSOR_WRITE); // b24:0x41 = 0x10 (16K 锁相)
+        br16("b", "apc_b0_restore");
+        label("apc_restore_8k");
+        emit16(0x2810); // cmp r0, #0x10 (若此前处于 16K 锁相且现已清零 oc16k，则恢复为 8K 锁相 0x11!)
+        br16("bne", "apc_b0_restore");
+        emit16(0x4620); emit16(0x2141); emit16(0x2211); emitBL(ADDR_SENSOR_WRITE); // b24:0x41 = 0x11 (8K 锁相)
 
         label("apc_b0_restore");
         // 7) 恢复 bank 0
@@ -695,7 +715,14 @@ class PatchBuilderV7
         emit16(0x2AA5); // cmp r2, #0xA5
         br16("bne", "dsp_go");
         emit16(0x795A); // ldrb r2, [r3, #5] (fpsOverride)
-        // fpsOverride == 1 (2000 FPS)：1K/2K 本来就是 2000 FPS，4K/8K 严禁降频到 2K -> 保持原 r0 不变！
+        // fpsOverride == 1 (2000 FPS): ModeD_1K uses b24:41=0x14 (1000 FPS), so upgrade r0==3 -> ModeC_2K (r0=2, 0x13); never downgrade 2K/4K/8K!
+        emit16(0x2A01); // cmp r2, #1 -> 2K (ModeC = 2)
+        br16("bne", "dsp_c2");
+        emit16(0x2803); // cmp r0, #3 (only upgrade ModeD_1K)
+        br16("bne", "dsp_go");
+        emit16(0x2002); // movs r0, #2 (ModeC_2K)
+        br16("b", "dsp_go");
+        label("dsp_c2");
         emit16(0x2A02); // cmp r2, #2 -> 4K (ModeB = 1)
         br16("bne", "dsp_c3");
         emit16(0x2800); // cmp r0, #0 (如果当前 USB 是 8K ModeA，严禁降频到 4K FPS!)
@@ -823,7 +850,7 @@ class PatchBuilderV7
                 bool known = tgt == ADDR_SENSOR_WAKE || tgt == ADDR_SENSOR_SLEEP ||
                              tgt == ADDR_SENSOR_WRITE || tgt == ADDR_SENSOR_READ ||
                              tgt == ADDR_FLASH_SAVE || tgt == ADDR_MODE_A_8K || tgt == ADDR_MODE_B_4K ||
-                             tgt == ADDR_MODE_C_2K || tgt == ADDR_MODE_D_1K || tgt == ADDR_MODE_E_LP ||
+                             tgt == ADDR_MODE_C_2K || tgt == ADDR_MODE_D_1K || tgt == ADDR_MODE_E_LP || tgt == 0x080555FEu ||
                              (tgt >= PAYLOAD_RT_ADDR && tgt < PAYLOAD_RT_ADDR + (uint)codeEnd);
                 if (!known) throw new Exception(string.Format("Unknown branch target 0x{0:X8} at 0x{1:X8}", tgt, pc));
                 extCalls++;

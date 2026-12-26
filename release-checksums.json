@@ -7,8 +7,8 @@
   "local_physical_confirmation": false,
   "artifacts": {
     "ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.00_livehook_persist.exe": {
-      "bytes": 7530768,
-      "sha256": "6946aaaac973c02c630dd013104c72bbe373a5908d36ba0f3dc13cc31f093da2"
+      "bytes": 7530976,
+      "sha256": "aa1c2168e24751e755a3813b2fc05a528ee9cb36a462667f9caf338a9f673f6f"
     },
     "ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.01_StockRollback.exe": {
       "bytes": 7530246,
@@ -17,8 +17,8 @@
   },
   "builder": {
     "PatchBuilderV7.exe": {
-      "bytes": 31744,
-      "sha256": "3408de06fce8f3daa987e06c66f1657d4a7971efbcc9b54a36f28eeb2bf87cb3"
+      "bytes": 32256,
+      "sha256": "c8632a13cbdcddea2c542150afef3fb3e19b68b55b05a580c9e653f82940ca78"
     }
   }
 }
