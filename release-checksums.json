@@ -1,6 +1,6 @@
 {
   "model": "Razer Viper V4 Pro (00E6/00E5)",
-  "sensor": "Focus Pro 50K Gen-3 (PID 0x5A)",
+  "sensor": "Focus Pro 50K Gen-3 (Chip ID 0x5A)",
   "base_firmware": "v1.04.01_r1",
   "upstream_author": "Qiye-Theideamaker",
   "upstream_repo": "https://github.com/Qiye-Theideamaker/ViperV4Pro-OpenConfig",
