@@ -9,7 +9,7 @@
 > - 本仓库并非原创逆向成果，核心技术工作（Viper V4 Pro Suit2.bin MCUboot 结构分析、Focus Pro 50K Gen-3 寄存器映射、40 拍 Frame Sync 锁相分析、Block_A102 板载掉电持久化架构及 PatchBuilderV7.cs）**全部归功于原作者 Qiye-Theideamaker**。
 > - 本仓库原样保留原作者 `LICENSE`（个人非商业使用、必须清晰署名并保留原仓库链接、衍生作品同协议共享，严禁商用或去署名搬运）。
 
-## 硬件与功能概览（源自原作者 v1.09.00 Persistent Livehook）
+## 硬件与功能概览（源自原作者 v1.13.00 Persistent Livehook 融合版）
 
 - **目标硬件**：Razer Viper V4 Pro（毒蝰 V4 Pro，有线 USB `0x00E5` / 无线接收器 `0x00E6`，Focus Pro 50K Gen-3 传感器，Chip ID `0x5A`）
 - **官方基线**：`ViperV4Pro_00E600E5_FirmwareUpdater_v1.04.01_r1.exe`
@@ -41,12 +41,12 @@
 
 ## 本地离线构建产物校验和（SHA-256）
 
-- **解锁包**：`ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.00_livehook_persist.exe`
-  - 大小：`7530976` Bytes
-  - SHA-256：`aa1c2168e24751e755a3813b2fc05a528ee9cb36a462667f9caf338a9f673f6f`
-- **回滚包**：`ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.01_StockRollback.exe`
-  - 大小：`7530246` Bytes
-  - SHA-256：`8ffb3aec005d061d96a434350d39062e7ca659594092bdbffec35e9583a513ef`
+- **解锁包**：`ViperV4Pro_00E600E5_FirmwareUpdater_v1.13.00_livehook_persist.exe`
+  - 大小：`7531030` Bytes
+  - SHA-256：`f15490c52f1ae54f79214c03e972adcb76f9f34db514cbf6720c56cb3ef45813`
+- **回滚包**：`ViperV4Pro_00E600E5_FirmwareUpdater_v1.13.99_StockRollback.exe`
+  - 大小：`7530251` Bytes
+  - SHA-256：`0630cc3abda08074032d9eebad760a34d3030359f7a04e8516d03d2365c34555`
 
 ## 常见问题（FAQ）
 
@@ -55,7 +55,7 @@
 2. **为什么毒蝰 V4 Pro 锁相最高是 16K 而不是 20K？**  
    Focus Pro 50K Gen-3（芯片 ID `0x5A`）使用 `b24:0x41` 硬件分频器锁相到 16K 基准拍（`0x10`=16K `/1` 到顶，`0x11`=8K，`0x12`=4K，`0x13`=2K，`0x14`=1K），强写未定义字节会失锁；想突破 16K 锁相请直接使用 **④ 自由异步裸感**。
 3. **刷完后如何退回官方原厂代码段？**  
-   可以。离线构建脚本会同步生成 `ViperV4Pro_00E600E5_FirmwareUpdater_v1.09.01_StockRollback.exe` 回滚包，其内嵌官方原厂代码段已做离线字节与校验和核对（实机降级与恢复需自行验证，切勿拿唯一主力鼠标盲刷）。
+   可以。离线构建脚本会同步生成 `ViperV4Pro_00E600E5_FirmwareUpdater_v1.13.99_StockRollback.exe` 回滚包，其内嵌官方原厂代码段已做离线字节与校验和核对（实机降级与恢复需自行验证，切勿拿唯一主力鼠标盲刷）。
 
 更多中英对照寄存器详解与离线验证说明，见 [README.md](./README.md) 与 [USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md)。
 

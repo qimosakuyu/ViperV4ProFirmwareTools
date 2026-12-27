@@ -15,7 +15,7 @@
 
 - **Model / 型号**: Razer Viper V4 Pro（毒蝰 V4 Pro，有线 USB 0x00E5 / 无线 0x00E6）
 - **Sensor / 传感器**: Focus Pro 50K Gen-3 (Chip ID 0x5A)
-- **Stock Base / 官方基线**: v1.04.01_r1（离线构建产物为 `v1.09.00_livehook_persist` 解锁包与 `v1.09.01_StockRollback` 回滚包）
+- **Stock Base / 官方基线**: v1.04.01_r1（离线构建产物为 `v1.13.00_livehook_persist` 解锁包与 `v1.13.99_StockRollback` 回滚包）
 - **Companion Driver / 配套驱动**: https://github.com/qimosakuyu/ViperV4ProConfig
 - **License / 协议**: 原样保留原作者 Qiye-Theideamaker & loannes 的非商用/禁止转卖/署名协议（LICENSE）
 

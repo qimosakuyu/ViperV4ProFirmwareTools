@@ -91,7 +91,7 @@
 1. 本仓库遵循零专有文件分发原则，**不在 Releases 分发预打包 EXE**。请先自备对应型号的雷蛇官方原版升级器，在本机运行 `build_vv4pro_offline.ps1` 合成解锁包与官方回滚包，并核对 `release-checksums.json` 中的 SHA-256。
 2. **关闭所有鼠标软件并有线直连**：刷写前请先完全退出 **Razer Synapse（雷云）**、**ViperV4ProConfig** / **RazerConfig** 以及其他所有鼠标控制软件，避免占用 USB HID 通道；按更新器提示先关闭鼠标电源，再用随附 USB 线将鼠标直连电脑主板后置 USB 口（不要经过不稳定拓展坞）。
 3. **按官方更新器指引连接设备**：将鼠标与接收器直连主板后置 USB 口并按更新器提示操作（本项目仅改动鼠标端主控补丁，**不会修改接收器固件**）；刷写过程中切勿拔线或断电。
-4. **刷完直接关闭即可**：进度条走完 **1% → 100%** 并自动重启后，**无论界面显示「更新完成」还是重新退回「需要更新。」，都直接关闭更新器即可继续使用**（Unlock 包已同步更新内部版本号，正常应显示「更新完成」；**Rollback 官方回滚包**将版本号递增至 `v1.09.01` 以绕过降级拦截，同时还原原厂代码段；实机是否允许降级恢复以设备实际反馈为准）。
+4. **刷完直接关闭即可**：进度条走完 **1% → 100%** 并自动重启后，**无论界面显示「更新完成」还是重新退回「需要更新。」，都直接关闭更新器即可继续使用**（Unlock 包已同步更新内部版本号，正常应显示「更新完成」；**Rollback 官方回滚包**将版本号递增至 `v1.13.99` 以绕过降级拦截，同时还原原厂代码段；实机是否允许降级恢复以设备实际反馈为准）。
 5. **验证与使用**：打开配套轻量驱动 **ViperV4ProConfig**（https://github.com/qimosakuyu/ViperV4ProConfig），修改任意高级传感器项并点击「应用」，看到底部提示「已回读确认」即代表解锁固件已生效（切勿仅凭固件版本号判断是否刷成功）。
 6. **一键回滚官方原厂**：任何时候想恢复原厂固件，关闭所有鼠标软件后运行配套的 `Rollback` / `StockRollback` 官方回滚包，同样只刷鼠标端，进度走到 100% 重启后关闭更新器即可刷回离线校验一致的官方代码段（实机是否允许降级及恢复需自行验证）。
 
@@ -99,9 +99,9 @@
 1. Following our zero-vendor-binary policy, **no pre-built EXE is distributed in Releases**. Obtain the official Razer stock updater independently, run `build_vv4pro_offline.ps1` locally to synthesize the unlock and rollback updaters, and verify SHA-256 checksums against `release-checksums.json`.
 2. **Close all mouse software & connect wired directly**: Fully exit **Razer Synapse**, **RazerConfig**, and any other mouse utilities before flashing. Power the mouse off if prompted, then plug it directly into a motherboard rear USB port with the stock USB cable (avoid unstable USB hubs).
 3. **Follow the official updater connection flow**: Connect directly to a motherboard rear USB port and follow updater prompts (patches modify mouse MCU code only; dongle firmware is untouched). Never unplug during flashing.
-4. **Close the updater once 100% finishes**: After progress runs **1% → 100%** and the mouse reboots, **close the updater regardless of whether it says "Update Complete" or loops back to "Update Required"** (The Unlock build bumps internal version bytes and should show "Update Complete"; the **Rollback** package bumps the version to `v1.09.01` to bypass downgrade checks while restoring stock code sections; actual hardware rollback behavior is unverified.)
+4. **Close the updater once 100% finishes**: After progress runs **1% → 100%** and the mouse reboots, **close the updater regardless of whether it says "Update Complete" or loops back to "Update Required"** (The Unlock build bumps internal version bytes and should show "Update Complete"; the **Rollback** package bumps the version to `v1.13.99` to bypass downgrade checks while restoring stock code sections; actual hardware rollback behavior is unverified.)
 5. **Verify & configure**: Open **ViperV4ProConfig** (https://github.com/qimosakuyu/ViperV4ProConfig), apply an advanced sensor setting, and confirm readback verification succeeds (do not rely on the displayed firmware version alone).
-6. **Stock Rollback**: To revert to stock code sections, close all mouse software and run the companion `v1.09.01_StockRollback` updater; offline payload hashes match stock sections, while real-hardware rollback remains unverified.
+6. **Stock Rollback**: To revert to stock code sections, close all mouse software and run the companion `v1.13.99_StockRollback` updater; offline payload hashes match stock sections, while real-hardware rollback remains unverified.
 
 > **验证说明 / Verification Notice**: 所有构建、反汇编/模拟测试及校验均在离线环境完成；未标注实机验证的版本默认 `physical_confirmation: false`，刷机前请务必保留对应官方回滚包。 / All builds, emulation tests, and checksum audits are performed offline; unless explicitly stated otherwise, `physical_confirmation: false`—always keep the stock rollback package on hand.
 
