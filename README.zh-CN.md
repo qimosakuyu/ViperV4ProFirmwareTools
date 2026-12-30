@@ -1,5 +1,10 @@
 # Viper V4 Pro (00E6/00E5) 离线固件构建工具（中文完整说明）
 
+> [!WARNING]
+> **使用前必读 · 非官方 · 本批仅离线验证**　实验性固件研究工具，不是官方更新器。错刷可能造成鼠标或接收器永久失效，回滚不保证成功。普通调参无需刷固件。
+> [完整风险和责任边界 / Read before use](DISCLAIMER.md) · [许可 / License](LICENSE) · [反馈 / Issues](https://github.com/qimosakuyu/ViperV4ProFirmwareTools/issues)
+> Experimental firmware tools. The mouse or receiver can become permanently unusable. Recovery is not guaranteed. Offline checks only; no hardware validation.
+
 > **下载前必看**：本仓库遵守零厂商专有分发原则，**Releases 中只放 SHA-256 校验文件，不提供现成 EXE**。请先从[雷蛇官方支持页](https://mysupport.razer.com)下载对应型号的原版升级器，再按下方 3 步命令在自己电脑上离线合成解锁包与回滚包。
 
 > **开源致敬与原作者声明（重要）**
