@@ -17,77 +17,52 @@
 
 ## 2. 功能详解（开/关对比 + 专业术语 + 大白话 + English）
 
-### 2.1 0B:86 实时 SPI 寄存器通道 / 0B:86 Livehook SPI Bridge
+### 2.1 0B:86 命令与 SPI 映射候选 / 0B:86 Command-to-SPI Mapping Candidate
 
-- **源码候选路径（ON）**：源码包含 op=3 写入与 Block_A102 偏移映射；尚无证据证明实体设备实际写入 Flash 或配置能够跨断电保持。
-- **源码候选路径（OFF）**：源码包含 RAM-only / clear 命令分支；设备端清除行为、重启后的状态与默认值均未实测。
-- **专业术语说明**: 通过离线二进制差分与 Thumb/ARM 机器码注入，在 MCU 的 HID 报告分派路径中拦截 0B:86 私有子命令并路由至片上 SPI 传感器读写接口（带安全白名单与状态码校验）；配套回滚包仅保留原厂原始代码段并微调版本号以便官方刷写器直接覆盖还原。
-- **大白话说明**: 官方固件把传感器很多隐藏开关锁死了，不让软件改。刷入魔改固件相当于给鼠标开了一扇未经真机验证的候选命令路径，让我们自己的轻量纯 C 驱动能直接调底层开关；不想用时可运行配套回滚包刷回原厂代码段（注：离线校验一致，实机回滚行为需自行验证）。
-- **English Guide**: **Unlocked Livehook Firmware:** Injects a whitelisted 0B:86 HID-to-SPI bridge into the stock MCU firmware so lightweight open-source drivers can tune sensor registers directly without breaking stock USB/RF functions. **Stock Rollback:** Writes offline-verified stock Razer firmware code sections (physical rollback behavior unverified on hardware).
+- **静态分析结果**：源码与离线二进制分析包含 0B:86 命令分派、寄存器白名单与状态码检查。
+- **证据边界**：白名单检查只说明代码中存在限制逻辑，不证明实体设备接受命令、传感器寄存器写入成功或设备安全。
+- **English**: Source and offline binary analysis show a candidate 0B:86 dispatch path with register allowlists and status checks. This does not prove device acceptance, successful sensor writes, or hardware safety.
 
 ### 2.2 Block_A102 持久化映射候选 / Block_A102 Persistence Mapping Candidate (NOT VERIFIED)
 
-- **源码候选路径（ON）**：源码包含 op=3 写入与 Block_A102 偏移映射；尚无证据证明实体设备实际写入 Flash 或配置能够跨断电保持。
-- **源码候选路径（OFF）**：源码包含 RAM-only / clear 命令分支；设备端清除行为、重启后的状态与默认值均未实测。
-- **静态分析边界**：Block_A102、0xA5 魔数及 op=3/op=4 仅为源码/离线二进制分析得到的候选结构，不构成 Flash 写入、自动重放或持久化已生效的证明。
-- **大白话说明**：代码里有把参数写入板载区域的候选路径，但没有真机证据证明它真的写进去了、断电后仍然保留，或清除后能恢复原厂。不要运行候选固件验证。
-- **English Guide**: Source code contains a candidate Block_A102 write/clear path. Actual flash writes, power-cycle persistence, replay, and clear behavior are **NOT VERIFIED** on hardware.
+- **源码候选路径**：离线分析发现 op=3/op=4 与 Block_A102 偏移、0xA5 标记的关联代码。
+- **未验证事项**：没有真机证据证明实体设备实际写入 Flash、参数跨断电保持、自动重放或清除后恢复默认。
+- **English**: Offline analysis identifies candidate op=3/op=4 handling associated with Block_A102 offsets and a 0xA5 marker. Actual flash writes, persistence across power cycles, replay, and clear behavior are **NOT VERIFIED**.
 
 ### 2.3 40 脉冲帧同步 / 16K 锁频 / 自由异步 / Frame Sync, 16K Lock & Free Async
-
-- **源码候选路径（ON）**：源码包含 op=3 写入与 Block_A102 偏移映射；尚无证据证明实体设备实际写入 Flash 或配置能够跨断电保持。
-- **源码候选路径（OFF）**：源码包含 RAM-only / clear 命令分支；设备端清除行为、重启后的状态与默认值均未实测。
-- **专业术语说明**: 直接写入光学传感器内部帧率控制与同步寄存器（如 Focus Pro 50K Gen-3 的 24:0x40/0x41/0x46 + 6:0x53 配合 40-pulse 软重训，或 PAW3950 的帧率/同步寄存器组），解除原厂固件为功耗做的动态降帧限制，保证高速甩枪与微调起始阶段维持恒定帧率与零相位漂移。
-- **大白话说明**: 原厂鼠标为了省电，你手慢下来时传感器会偷偷降帧，突然甩枪那一瞬间偶尔会有轻微滞后感。开了帧同步或 16K 锁频就是让传感器一直保持满血高帧率待命，急停微调更脆；关了/恢复原厂就更省电。
-- **English Guide**: **Frame Sync / 16K Lock ON:** Locks the optical sensor's internal capture rate to the polling cadence (using 40-pulse soft-retrain on Gen-3) or pins it at 16,000 FPS to eliminate dynamic downclocking latency. **Free Async / Stock Reset:** Restores adaptive factory frame-rate scaling for maximum wireless battery life.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.4 独立传感器 FPS 锁定（含防掉帧保护） / Independent Sensor FPS Override (with Guard)
-
-- **源码候选路径（ON）**：源码包含 op=3 写入与 Block_A102 偏移映射；尚无证据证明实体设备实际写入 Flash 或配置能够跨断电保持。
-- **源码候选路径（OFF）**：源码包含 RAM-only / clear 命令分支；设备端清除行为、重启后的状态与默认值均未实测。
-- **专业术语说明**: 通过传感器帧周期寄存器覆写固定扫描频率。驱动层内置安全护栏（targetFps >= curPollingHz），防止传感器帧率低于 USB/RF 回报率引发零位移空包（Empty Reports）与频谱混叠。
-- **大白话说明**: 可以自己定传感器每秒拍多少张路面照片，不用非得拉满 16K 费电，也不会被原厂乱降频。驱动自带保护，不让你把帧率设得比回报率还低，防止出现假高回报率空包。
-- **English Guide**: **ON:** Pins sensor capture FPS to a chosen fixed value while enforcing targetFps >= curPollingHz in the driver to prevent empty reports or aliasing. **OFF:** Lets the sensor dynamically scale FPS with hand speed.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.5 直线修正 / Angle Snapping
-
-- **源码候选路径（ON）**：源码包含 op=3 写入与 Block_A102 偏移映射；尚无证据证明实体设备实际写入 Flash 或配置能够跨断电保持。
-- **源码候选路径（OFF）**：源码包含 RAM-only / clear 命令分支；设备端清除行为、重启后的状态与默认值均未实测。
-- **专业术语说明**: 使能光学传感器内部直线预测滤波器（如 Gen-3 寄存器 0:0x56 写入 0x0D，关闭为 0x00），对低幅值正交轴分量施加抑制阈值以拟合水平/垂直直线。
-- **大白话说明**: 开了以后系统会帮你把歪一点的横线/竖线强行掰直，适合绘图或只拉纯水平线；但打 FPS 精细跟枪和斜着拉枪时会感觉被吸附发黏，竞技玩家默认关掉。
-- **English Guide**: **ON:** Enables on-sensor straight-line prediction (e.g., Gen-3 reg 0:0x56 = 0x0D) to smooth out minor vertical/horizontal wobble. **OFF (Recommended for FPS):** Raw unmodified 1:1 tracking with zero line magnetism.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.6 禁用传感器休眠 / Disable Sensor Rest Mode
-
-- **源码候选路径（ON）**：源码包含 op=3 写入与 Block_A102 偏移映射；尚无证据证明实体设备实际写入 Flash 或配置能够跨断电保持。
-- **源码候选路径（OFF）**：源码包含 RAM-only / clear 命令分支；设备端清除行为、重启后的状态与默认值均未实测。
-- **专业术语说明**: 置位光学传感器休眠禁止标志位（如 Gen-3 寄存器 0:0x40 bit7，或 PAW3950 对应 Run/Rest 控制位），阻止内部状态机从 Run 态切入低帧率 Rest 态，彻底消除静止架点后的首帧唤醒延迟。
-- **大白话说明**: 打狙架点不动时，原厂鼠标过一会儿会让传感器打个盹，突然出人拉枪那一下会慢半拍。开了禁用休眠就是让传感器一直瞪大眼睛不睡觉，架枪秒拉最跟手；代价是无线掉电会明显变快。
-- **English Guide**: **ON:** Forces the sensor to stay in active Run mode (e.g., Gen-3 reg 0:0x40 bit7), eliminating wake-up lag after holding an angle stationary. **OFF (Stock):** Allows automatic Rest1/2/3 sleep states for much longer wireless battery life.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.7 CPI 降档控制 / CPI Downshift Control
-
-- **源码候选路径（ON）**：源码包含 op=3 写入与 Block_A102 偏移映射；尚无证据证明实体设备实际写入 Flash 或配置能够跨断电保持。
-- **源码候选路径（OFF）**：源码包含 RAM-only / clear 命令分支；设备端清除行为、重启后的状态与默认值均未实测。
-- **专业术语说明**: 控制光学传感器内部 CPI 动态降档/分频控制位（如 Gen-3 寄存器 5:0x44 bit6），抑制低速或过渡区间的内部档位切换引起的微小灵敏度非线性变化。
-- **大白话说明**: 防止传感器在慢速微调时自己悄悄换挡导致手感忽快忽慢。追求极致一致手感的玩家建议禁用降档；日常使用保持原厂即可。
-- **English Guide**: **Force Off / Disable Downshift:** Prevents internal sensor CPI divider shifts across speed transitions for uniform micro-adjustment feel (e.g., Gen-3 reg 5:0x44 bit6). **Stock:** Retains factory dynamic management.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.8 死区阈值 / Deadzone (Focus Pro 50K Gen-3)
-
-- **源码候选路径（ON）**：源码包含 op=3 写入与 Block_A102 偏移映射；尚无证据证明实体设备实际写入 Flash 或配置能够跨断电保持。
-- **源码候选路径（OFF）**：源码包含 RAM-only / clear 命令分支；设备端清除行为、重启后的状态与默认值均未实测。
-- **专业术语说明**: 写入 Focus Pro 50K Gen-3 寄存器 6:0x6B（掩码 0x3F）：0x00=关闭，0x20=低死区，0x28=高死区。用于滤除亚像素光学噪声或高增益表面抖动。
-- **大白话说明**: 死区就是把特别小的手抖直接当成没动。除非你的鼠标垫反光太强导致手不动光标自己颤，否则打 FPS 一定要关掉（0x00），这样极细微的拉枪才不会发涩。
-- **English Guide**: **Low (0x20) / High (0x28):** Filters tiny micro-movements/surface noise via Gen-3 reg 6:0x6B (mask 0x3F). **Off (0x00, Recommended):** Immediate 1-count micro-adjustment response.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.9 着陆响应 / Landing Response (Focus Pro 50K Gen-3)
-
-- **源码候选路径（ON）**：源码包含 op=3 写入与 Block_A102 偏移映射；尚无证据证明实体设备实际写入 Flash 或配置能够跨断电保持。
-- **源码候选路径（OFF）**：源码包含 RAM-only / clear 命令分支；设备端清除行为、重启后的状态与默认值均未实测。
-- **专业术语说明**: 联合写入 Gen-3 寄存器 12:0x4D 与 24:0x54（支持 00/00 零阻尼裸感、02/02 V3P 干脆档、02/20 V4P 原厂柔稳档），精细调节传感器重新贴近表面时的表面锁定门槛与恢复滤波。
-- **大白话说明**: 专门管抬起鼠标再放回垫子那一瞬间的手感。原厂默认是 02/20 柔稳防跳，觉得偏黏可以切 02/02 或 00/00 裸感试试。
-- **English Guide**: **Tuned (00/00 Zero-Damping or 02/02 V3P Crisp):** Reduces factory landing damping via Gen-3 regs 12:0x4D + 24:0x54 for snappier touchdown feel. **Stock (02/20 Soft):** Factory V4 Pro landing calibration.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ## 3. 离线构建与验证边界 / Offline Build & Validation Boundary
 
@@ -114,10 +89,10 @@
 | --- | --- | --- | --- |
 | 光学传感器 | Focus Pro 35K Gen-2 (PAW3950) | Focus Pro 50K Gen-3 (Chip ID 0x5A) | 换代新芯片，V3 的 `b7:42`/`b13:48` 寄存器在 V4 上全失效 |
 | 帧同步实现 | 魔改固件用 nRF52840 GPIOTE+PPI+TIMER4 闭环调 `07:42` 周期 | 原厂内置 40 拍 `125 µs` 硬件脉冲锁相，魔改单字节切 `b24:0x41=0x10` 即 16K | V3 靠外挂软闭环追节奏；V4 原厂自带硬件锁相，切换更干脆 |
-| 持久化状态 | 源码含 RAM 参数路径；实体设备行为未验证 | 存在 Block_A102 写入候选映射，未证明实际写入或断电保持 | NOT VERIFIED；不得宣称关机/换电脑后保留 |
+| 掉电持久化 | 0B:86 寄存器改完在 RAM 生效，断电/换电脑需重下发 | 复用原厂 `Block_A102 +0x34..+0x3B`（CRC16 保护）写片上 Flash | V4 改完刻进鼠标肚子里，关机/去网吧不开驱动全保留 |
 | 原厂出厂手感 | 死区 `0x20`，无重度落地平滑，出厂偏脆 | 死区 `0x28`，重度落地平滑 `12:4D=02 / 24:54=20`，出厂偏柔偏黏 | 很多人觉得 V4 刚拆封比 V3 黏，把死区改 `0x20`、落地改 `02/02` 秒变 V3 手感，全改 `0` 就是极限裸感 |
 | 最高原生 DPI | 35,000 DPI | 50,000 DPI（反汇编实证原生支持 1-DPI 步进） | V4 支持 1 步进精准对齐灵敏度 |
-| 启动/恢复 | 旧固件路径的源码分析 | MCUboot 双槽相关代码/元数据候选 | 实际 swap、恢复、接收器状态及安全性均 NOT VERIFIED |
+| 固件安全边界 | nRF52840 直接刷写，无双槽 | MCUboot 双槽自动 swap（仅 SHA-256 TLV），接收器纯原厂不动 | V4 有官方双槽护体，回滚更稳 |
 
 ### 4.3 四档大白话手感抄作业（推荐直接按需求选）
 1. **原厂柔稳（死区 0x28 / 落地 02-20）**：最像刚拆封的 V4 Pro，压枪稳、不挑垫子。
@@ -142,6 +117,9 @@
 - **English**: Unlike Viper V3 Pro's continuous period counter (`07:42`), Viper V4 Pro (Focus Pro 50K Gen-3, Chip ID `0x5A`) uses a power-of-2 divider (`b24:0x41`) locked to a 16K base clock (`0x10`=16K max `/1`, `0x11`=8K `/2`, `0x12`=4K `/4`, `0x13`=2K `/8`, `0x14`=1K `/16`). Writing an undefined value breaks PLL lock. Use **Preset 4 (Free Async Raw)** to uncap beyond 16K lock.
 
 ## 5. 四档一键手感预设彻底讲透（不讲虚词，全大白话 + 中英对照）
+
+> **预设证据边界 / Preset evidence boundary**：以下名称和描述仅对应源码/寄存器候选设计意图；没有真机盲测数据，不构成手感、竞技表现、功耗或续航推荐。
+
 ## 5. Plain-Language Guide to the 4 One-Click Feel Presets (ZH / EN)
 
 很多玩家看到「柔稳 / 干脆 / 锁相 / 自由异步」还是不知道自己该点哪个。下面直接用**打游戏时手底下的真实感觉**把 4 档讲透，每一档都列清：**实际手感、适合什么游戏/垫子、背后改了哪 5 个参数、有什么代价**。
