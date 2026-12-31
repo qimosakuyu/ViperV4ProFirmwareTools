@@ -1,4 +1,4 @@
-# ViperV4ProFirmwareTools 毒蝰 V4 Pro 固件解放与持久化工具箱
+# ViperV4ProFirmwareTools 毒蝰 V4 Pro 离线固件分析与参数候选工具箱
 
 > **2026-12-30 · 离线校验 / Offline only** · [本批文件与验证范围](OFFLINE.md) · [SHA-256](SHA256SUMS_OFFLINE.txt) · [JSON](offline-bundle.json)
 > 未做真机刷写、掉电或恢复验收。仓库不分发厂商二进制。 / No device or recovery test; no vendor binaries.
@@ -138,12 +138,12 @@
 ### ① V4P 原厂柔稳（V4P Stock Soft）
 - **源码设计意图（非实测）**：该组合包含较高死区、两组落地响应值、默认 CPI 降档及 8K 锁相字段。防抖、落地稳定性、起步阻力和续航效果均未实测。
 - **候选参数用途**：作为源码中接近原厂字段组合的对照基线；并未验证其与零售固件默认值完全一致，也未进行鼠标垫兼容性测试。
-- **背后到底改了哪 5 个参数**：
-  - 静止死区：`40`（`6:0x6B = 0x28`，过滤掉极微小的手抖和底噪）
+- **源码字段候选（共 5 类）**：
+  - 静止死区字段候选：`40`（`6:0x6B = 0x28`）；实际阈值及滤波效果未测量。
   - 落地平滑：`02 / 20`（`12:0x4D = 0x02, 24:0x54 = 0x20`，重度落地缓冲）
   - CPI 静置降档：`默认开启`（`5:0x44 = 0x44`）
   - 独立传感器 FPS：`自动跟随回报率`（`fpsOverride = 0`）
-  - 帧同步锁相：`原厂 8K 锁相`（`40 拍硬件锁相，b24:0x41 = 0x11`）
+  - 帧同步/分频字段候选：`b24:0x41 = 0x11`（8K 标签为静态映射推断；硬件锁相未验证）
 - **未验证事项**：实际副作用、功耗、续航、鼠标垫兼容性及微调手感均未测量。
 - **English**: Source-level stock-like parameter candidate (`02/20` landing values and `0x28` deadzone). Hardware behavior, surface compatibility, power consumption, battery life, and tracking feel are **NOT VERIFIED**.
 
@@ -152,12 +152,12 @@
 ### ② V3P 经典干脆（V3P Classic Crisp）
 - **源码设计意图（非实测）**：该组合使用较低落地响应候选、较低死区值及 CPI 降档字段。是否减少落地缓冲、是否接近 V3 Pro 手感及跟踪轨迹变化均未测量。
 - **候选参数用途**：用于对照较低死区/落地响应参数组合；不代表已验证的游戏场景适配或玩家体验。
-- **背后到底改了哪 5 个参数**：
-  - 静止死区：`32`（`6:0x6B = 0x20`，对齐 V3 Pro 出厂基线）
-  - 落地平滑：`02 / 02`（`12:0x4D = 0x02, 24:0x54 = 0x02`，大幅减轻落地黏滞感）
-  - CPI 静置降档：`关闭`（`5:0x44 = 0x04`，慢速微调不偷偷换挡）
+- **源码字段候选（共 5 类）**：
+  - 静止死区字段候选：`32`（`6:0x6B = 0x20`）；与 V3 Pro 出厂基线是否一致未验证。
+  - 落地平滑字段候选：`02 / 02`（`12:0x4D = 0x02, 24:0x54 = 0x02`）；实际阻尼、响应时间及落地表现未测量。
+  - CPI 静置降档字段候选：`5:0x44 = 0x04`；设备端是否关闭及实际行为未验证。
   - 独立传感器 FPS：`自动跟随回报率`（`fpsOverride = 0`）
-  - 帧同步锁相：`原厂 8K 锁相`（`40 拍硬件锁相，b24:0x41 = 0x11`）
+  - 帧同步/分频字段候选：`b24:0x41 = 0x11`（8K 标签为静态映射推断；硬件锁相未验证）
 - **未验证事项**：跟踪稳定性、续航、延迟、采样频率及不同参数之间的差异均未测量。
 - **English**: Source-level candidate combining lower landing values, a lower deadzone, and a CPI-downshift field. Hardware effect, V3 Pro feel similarity, and battery impact are **NOT VERIFIED**.
 
@@ -166,12 +166,12 @@
 ### ③ 16K 锁相参数候选（16K Locked Candidate）
 - **源码设计意图（非实测）**：该组合将死区字段设为候选零值，并将 `b24:0x41` 设置为源码分析标记的 16K 分频候选。实际传感器采样率、锁相、起步阈值、轨迹、延迟及跟枪表现均未实测。
 - **候选参数用途**：用于研究零死区字段与锁相分频候选的组合；不构成 FPS 游戏、显示器刷新率或竞技使用推荐。
-- **背后到底改了哪 5 个参数**：
+- **源码字段候选（共 5 类）**：
   - 静止死区候选：`0`（`6:0x6B = 0x00`）；实体阈值、静止漂移与 1 Count 响应均未测量。
-  - 落地平滑：`02 / 02`（保留最轻微的一点防落地跳帧，既脆又不乱跳）
+  - 落地平滑字段候选：`02 / 02`；落地跳动、响应时间与轨迹变化均未测量。
   - CPI 静置降档：`关闭`（`5:0x44 = 0x04`）
-  - 独立传感器 FPS：`16,000 FPS`（`fpsOverride = 4`，16K 锁相天花板）
-  - 帧同步锁相：`16K 极脆锁相`（不打断原厂 40 拍锁相，单字节切 `b24:0x41 = 0x10`）
+  - 独立传感器 FPS 字段候选：`fpsOverride = 4`（16K 为源码/反汇编推断标签，不是实体采样率测量）
+  - 帧同步/分频字段候选：`b24:0x41 = 0x10`（16K 标签及锁相行为均未通过硬件测量确认）
 - **未验证事项**：真实采样率、功耗、无线续航、静止漂移、鼠标垫反射影响及震动敏感度均未测量。
 - **English**: Source-level candidate using zero deadzone, lower landing values, and the `b24:0x41 = 0x10` divider mapping. Actual capture rate, PLL behavior, tracking, and battery impact are **NOT VERIFIED**.
 
@@ -180,12 +180,12 @@
 ### ④ 自由异步参数候选（Free-Async Candidate）
 - **源码设计意图（非实测）**：该组合将若干平滑/死区/同步字段设为候选关闭值，并包含 `b6:0x53 = 0x01` 提交字段。设备是否接受、是否进入自由异步状态及实际轨迹/延迟均未验证。
 - **候选参数用途**：用于研究关闭部分平滑与同步字段后的行为；没有硬件测试前，不应据此选择鼠标垫、游戏或操作风格。
-- **背后到底改了哪 5 个参数**：
+- **源码字段候选（共 5 类）**：
   - 静止死区候选：`0`（`6:0x6B = 0x00`）；实际静止阈值未测量。
   - 落地平滑候选：`00 / 00`（`12:0x4D = 0x00, 24:0x54 = 0x00`）；实际恢复时间与阻尼效果未测量。
   - CPI 静置降档：`关闭`（`5:0x44 = 0x04`）
-  - 独立传感器 FPS：`自动`（交由自由异步高响应态控制）
-  - 帧同步锁相：`自由异步高响应`（`b24:0x40 = 0x00, b24:0x46 = 0x00`，事务提交 `b6:0x53 = 0x01`）
+  - 独立传感器 FPS 字段候选：`自动`（设备端是否按自由异步状态调整尚未验证）
+  - 同步字段候选：`b24:0x40 = 0x00, b24:0x46 = 0x00, b6:0x53 = 0x01`；是否进入自由异步状态及响应表现均未验证。
 - **未验证事项**：落地跳动、慢速跟踪间隔、软重训是否触发及其持续时间均未测量；不要在实体设备上尝试切换。
 - **English**: Source-level candidate for disabling selected damping and synchronization fields. Device acceptance, free-async behavior, touchdown response, slow-tracking intervals, and any retraining sequence are **NOT VERIFIED**.
 
