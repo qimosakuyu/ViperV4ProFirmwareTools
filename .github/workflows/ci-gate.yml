@@ -36,7 +36,7 @@ jobs:
           FORBIDDEN_EXTS = {".exe", ".dll", ".sys", ".msi", ".zip", ".7z", ".rar", ".cab", ".tar", ".gz", ".bin"}
           BASE_ALLOWED_EXTS = {
               "", ".py", ".c", ".h", ".cs", ".ps1", ".md", ".txt",
-              ".json", ".yml", ".yaml", ".ld", ".def", ".log",
+              ".json", ".yml", ".yaml", ".csproj", ".ld", ".def", ".log",
           }
           ALLOWED_EXTS = BASE_ALLOWED_EXTS | set([])
           FORBIDDEN_PATHS = (
