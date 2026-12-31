@@ -69,7 +69,7 @@ internal static class PatchBuilderV7TransactionTests
             Require(File.ReadAllText(finalA) == "external-sentinel",
                 "external replacement was deleted during rollback");
             // R4 P0-02: a racing destination can be a hard link to the staged inode.
-            // File.Move must fail, and rollback must not delete a path this transaction never created.
+            // The no-overwrite preflight must reject it, and rollback must not delete a path this transaction never created.
             stageA = Path.Combine(root, "stage-same-inode.bin");
             finalA = Path.Combine(root, "final-same-inode.bin");
             File.WriteAllText(stageA, "shared-inode");
@@ -84,7 +84,7 @@ internal static class PatchBuilderV7TransactionTests
                     }, null);
             }
             catch (IOException) { failed = true; }
-            Require(failed, "File.Move must reject a destination created by a competing hard-link operation");
+            Require(failed, "publication preflight must reject a destination created by a competing hard-link operation");
             Require(File.Exists(stageA) && File.Exists(finalA) &&
                 File.ReadAllText(stageA) == "shared-inode" && File.ReadAllText(finalA) == "shared-inode",
                 "rollback deleted a same-inode destination that this transaction did not create");
