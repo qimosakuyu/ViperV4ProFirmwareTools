@@ -77,11 +77,11 @@
 ## 4. 为什么没有 20K 锁相档？以及毒蝰 V4 Pro vs 毒蝰 V3 Pro 深度对比
 ## 4. Why 16K Is the PLL Ceiling & Viper V4 Pro vs Viper V3 Pro Comparison
 
-### 4.1 能不能强行写 20,000 FPS（20K）？大白话实话实说
-- **硬结论**：在锁相模式（Frame Sync）下**不能**写 20K，16K 已经是 Focus Pro 50K Gen-3 芯片 `b24:0x41` 锁相分频器的物理天花板。
-- **专业原因**：V4 Pro 的锁相基准拍本身就是 16K（由原厂 `ModeA_8K` 发 40 个 `125 µs` 硬件脉冲锁相训练得出），`b24:0x41` 是 2 的幂次分频寄存器：`0x10`=16K（不分频，已到顶）、`0x11`=8K（/2）、`0x12`=4K（/4）、`0x13`=2K（/8）、`0x14`=1K（/16）。它下面没有 20K 对应的分频档，硬写未定义字节只会让锁相环失锁、光标乱跳。
-- **想突破 16K 锁相上限的正确玩法**：开启 **自由异步高响应（Free Async）**（关掉 `b24:0x40`/`b24:0x46` 锁相，通过 `b7:40` 事务把 `b6:0x53` 设为 `0x01`），再把静止死区设 `0x00`、落地平滑设 `00/00`、关掉 CPI 降档。这样传感器彻底脱离 16K 锁相框，按芯片原生高响应周期自由冲刺。
-- **English Summary**: On Focus Pro 50K Gen-3, `b24:0x41` is a power-of-2 divider on a 16K base (`0x10`=16K max, `0x11`=8K, `0x12`=4K, `0x13`=2K, `0x14`=1K). Writing an undefined value for 20K breaks PLL lock. To go beyond 16K lock, use **Free Async** (`b6:0x53=0x01`) with `0x00` deadzone and `00/00` landing.
+### 4.1 20,000 FPS 锁相设置的离线分析 / Offline Analysis of 20,000 FPS Lock Settings
+- **离线分析结论（非真机验证）**：当前源码/寄存器映射仅找到 16K 基准及其分频候选，未找到可证实的 20K 锁相设置。不能据此宣称实体设备的物理上限，也不要尝试写入未定义寄存器值。
+- **静态分析说明**：源码将 `b24:0x41` 作为分频候选字段，列出 `0x10` 至 `0x14` 的档位映射；寄存器语义、设备端接受情况及锁相行为均未完成真机验证。
+- **其他候选路径**：源码包含 Free Async 相关配置候选，但其设备端行为、帧率、延迟、稳定性与功耗均未验证；本说明不构成使用或刷写指引。
+- **English Summary**: Offline source/register analysis identifies candidate 16K-based divider values and no confirmed 20K lock setting. This is not a verified physical limit; device acceptance and PLL behavior remain **NOT VERIFIED**. Do not write undefined register values or run generated candidates.
 
 ### 4.2 毒蝰 V4 Pro（Gen-3）vs 毒蝰 V3 Pro（PAW3950）大白话 + 专业对比
 
