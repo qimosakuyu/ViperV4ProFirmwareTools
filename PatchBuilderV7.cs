@@ -494,6 +494,9 @@ class PatchBuilderV7
                 var item = new PublishedFile { Path = finalPaths[i], Identity = stagedIdentity, MoveCompleted = false };
                 published.Add(item); // record intent, but rollback may touch the path only after Move succeeds
                 if (beforeMove != null) beforeMove(i, finalPaths[i]);
+                // Recheck after the injectable race point; a competing same-inode hard link
+                // is still an existing directory entry and must not be treated as ours.
+                EnsureNewOutput(finalPaths[i]);
                 File.Move(stagedPaths[i], finalPaths[i]);
                 item.MoveCompleted = true;
                 if (afterMove != null) afterMove(i, finalPaths[i]);
