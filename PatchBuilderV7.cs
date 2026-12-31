@@ -110,7 +110,7 @@ class PatchBuilderV7
                 outDir = Path.Combine(Path.GetDirectoryName(stockExe), "patched");
             Directory.CreateDirectory(outDir);
 
-            string tmpDir = Path.Combine(Path.GetTempPath(), "viperv4_patch_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            string tmpDir = Path.Combine(outDir, ".viperv4_patch_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tmpDir);
             try
             {
@@ -120,12 +120,15 @@ class PatchBuilderV7
                 string patchedRes = Path.Combine(tmpDir, "DeviceUpdater_v" + FW_VER_STR + ".resources");
                 string rollbackRes = Path.Combine(tmpDir, "DeviceUpdater_v" + RB_VER_STR + "_Rollback.resources");
 
-                string livehookExe = Path.Combine(outDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + FW_VER_STR + "_livehook_persist.exe");
-                string rollbackExe = Path.Combine(outDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + RB_VER_STR + "_StockRollback.exe");
-                string manifestPath = Path.Combine(outDir, "firmware_manifest.json");
-                EnsureNewOutput(livehookExe);
-                EnsureNewOutput(rollbackExe);
-                EnsureNewOutput(manifestPath);
+                string livehookExe = Path.Combine(tmpDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + FW_VER_STR + "_livehook_persist.exe");
+                string rollbackExe = Path.Combine(tmpDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + RB_VER_STR + "_StockRollback.exe");
+                string stagedManifestPath = Path.Combine(tmpDir, "firmware_manifest.json");
+                string finalLivehookExe = Path.Combine(outDir, Path.GetFileName(livehookExe));
+                string finalRollbackExe = Path.Combine(outDir, Path.GetFileName(rollbackExe));
+                string finalManifestPath = Path.Combine(outDir, "firmware_manifest.json");
+                EnsureNewOutput(finalLivehookExe);
+                EnsureNewOutput(finalRollbackExe);
+                EnsureNewOutput(finalManifestPath);
 
                 Console.WriteLine("Input stock updater: " + stockExe);
                 ExtractFromStockUpdater(stockExe, stockRes, stockSuit2);
@@ -213,10 +216,14 @@ class PatchBuilderV7
                 VerifyUpdater(stockExe, livehookExe, patchedSuit2, FW_VER_STR);
                 VerifyUpdater(stockExe, rollbackExe, stockSuit2, RB_VER_STR);
 
-                // 8. 自动生成 ViperConfig4 所需的 firmware_manifest.json
-                WriteManifest(outDir, livehookExe, rollbackExe);
+                // 8. Stage the manifest beside both verified EXEs; publish it last as the completion record.
+                WriteManifest(tmpDir, livehookExe, rollbackExe);
+                if (!File.Exists(stagedManifestPath)) throw new IOException("Staged firmware manifest was not created");
+                PublishOutputSet(
+                    new string[] { livehookExe, rollbackExe, stagedManifestPath },
+                    new string[] { finalLivehookExe, finalRollbackExe, finalManifestPath });
 
-                Console.WriteLine("=== v" + FW_VER_STR + " PERSISTENT LIVEHOOK (+16K ASYNC) BUILD & VERIFY PASSED ===");
+                Console.WriteLine("=== v" + FW_VER_STR + " OFFLINE CANDIDATE BUILD & VERIFIED OUTPUT SET PASSED ===");
                 Console.WriteLine("Output directory: " + outDir);
                 return 0;
             }
@@ -319,8 +326,9 @@ class PatchBuilderV7
 
     static void EnsureNewOutput(string path)
     {
-        if (File.Exists(path) || Directory.Exists(path))
-            throw new IOException("Refusing to overwrite existing output: " + path);
+        try { File.GetAttributes(path); throw new IOException("Refusing to overwrite existing output: " + path); }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
     }
 
     static void WriteNewFile(string path, byte[] bytes)
@@ -328,7 +336,49 @@ class PatchBuilderV7
         using (var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
             fs.Write(bytes, 0, bytes.Length);
-            fs.Flush();
+            fs.Flush(true);
+        }
+    }
+
+    sealed class PublishedFile { public string Path; public long Length; public DateTime CreationUtc; public string Sha256; }
+
+    static void PublishOutputSet(string[] stagedPaths, string[] finalPaths)
+    {
+        if (stagedPaths == null || finalPaths == null || stagedPaths.Length == 0 || stagedPaths.Length != finalPaths.Length)
+            throw new ArgumentException("Staged/final output arrays must have the same non-zero length");
+        for (int i = 0; i < finalPaths.Length; i++) EnsureNewOutput(finalPaths[i]);
+        var published = new List<PublishedFile>();
+        try
+        {
+            for (int i = 0; i < stagedPaths.Length; i++)
+            {
+                if (!File.Exists(stagedPaths[i])) throw new FileNotFoundException("Staged output missing", stagedPaths[i]);
+                byte[] stagedBytes = File.ReadAllBytes(stagedPaths[i]);
+                string expectedSha = Sha256Hex(stagedBytes);
+                File.Move(stagedPaths[i], finalPaths[i]);
+                var info = new FileInfo(finalPaths[i]);
+                if (info.Length != stagedBytes.Length || Sha256Hex(File.ReadAllBytes(finalPaths[i])) != expectedSha)
+                    throw new IOException("Published output readback mismatch: " + finalPaths[i]);
+                published.Add(new PublishedFile { Path = finalPaths[i], Length = info.Length, CreationUtc = info.CreationTimeUtc, Sha256 = expectedSha });
+            }
+        }
+        catch (Exception publishError)
+        {
+            var cleanupErrors = new List<string>();
+            for (int i = published.Count - 1; i >= 0; i--)
+            {
+                PublishedFile item = published[i];
+                try
+                {
+                    if (!File.Exists(item.Path)) continue;
+                    var info = new FileInfo(item.Path);
+                    bool stillOurs = info.Length == item.Length && info.CreationTimeUtc == item.CreationUtc && Sha256Hex(File.ReadAllBytes(item.Path)) == item.Sha256;
+                    if (stillOurs) File.Delete(item.Path); else cleanupErrors.Add("Ownership changed; preserved " + item.Path);
+                }
+                catch (Exception cleanupError) { cleanupErrors.Add(item.Path + ": " + cleanupError.Message); }
+            }
+            if (cleanupErrors.Count > 0) throw new AggregateException("Output-set publication failed and rollback was incomplete: " + String.Join("; ", cleanupErrors), publishError);
+            throw;
         }
     }
 
