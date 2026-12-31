@@ -1,8 +1,11 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 
 internal static class PatchBuilderV7TransactionTests
 {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
     static void Require(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
@@ -65,6 +68,27 @@ internal static class PatchBuilderV7TransactionTests
             Require(failed, "ownership replacement must be reported as incomplete rollback");
             Require(File.ReadAllText(finalA) == "external-sentinel",
                 "external replacement was deleted during rollback");
+            // R4 P0-02: a racing destination can be a hard link to the staged inode.
+            // File.Move must fail, and rollback must not delete a path this transaction never created.
+            stageA = Path.Combine(root, "stage-same-inode.bin");
+            finalA = Path.Combine(root, "final-same-inode.bin");
+            File.WriteAllText(stageA, "shared-inode");
+            failed = false;
+            try
+            {
+                PatchBuilderV7.PublishOutputSetForTest(new[] { stageA }, new[] { finalA },
+                    (index, path) =>
+                    {
+                        if (index == 0 && !CreateHardLink(path, stageA, IntPtr.Zero))
+                            throw new IOException("CreateHardLink failed: " + Marshal.GetLastWin32Error());
+                    }, null);
+            }
+            catch (IOException) { failed = true; }
+            Require(failed, "File.Move must reject a destination created by a competing hard-link operation");
+            Require(File.Exists(stageA) && File.Exists(finalA) &&
+                File.ReadAllText(stageA) == "shared-inode" && File.ReadAllText(finalA) == "shared-inode",
+                "rollback deleted a same-inode destination that this transaction did not create");
+
             Console.WriteLine("PASS C# output transaction: success, post-move rollback, and external replacement preservation");
             return 0;
         }
