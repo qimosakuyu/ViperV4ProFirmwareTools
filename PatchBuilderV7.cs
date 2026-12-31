@@ -454,15 +454,27 @@ class PatchBuilderV7
 
     internal static void PublishOutputSetForTest(string[] stagedPaths, string[] finalPaths, Action<int, string> afterMove)
     {
-        PublishOutputSet(stagedPaths, finalPaths, afterMove);
+        PublishOutputSet(stagedPaths, finalPaths, null, afterMove);
+    }
+
+    internal static void PublishOutputSetForTest(string[] stagedPaths, string[] finalPaths,
+        Action<int, string> beforeMove, Action<int, string> afterMove)
+    {
+        PublishOutputSet(stagedPaths, finalPaths, beforeMove, afterMove);
     }
 
     static void PublishOutputSet(string[] stagedPaths, string[] finalPaths)
     {
-        PublishOutputSet(stagedPaths, finalPaths, null);
+        PublishOutputSet(stagedPaths, finalPaths, null, null);
     }
 
     static void PublishOutputSet(string[] stagedPaths, string[] finalPaths, Action<int, string> afterMove)
+    {
+        PublishOutputSet(stagedPaths, finalPaths, null, afterMove);
+    }
+
+    static void PublishOutputSet(string[] stagedPaths, string[] finalPaths,
+        Action<int, string> beforeMove, Action<int, string> afterMove)
     {
         if (stagedPaths == null || finalPaths == null || stagedPaths.Length == 0 || stagedPaths.Length != finalPaths.Length)
             throw new ArgumentException("Staged/final output arrays must have the same non-zero length");
@@ -480,7 +492,8 @@ class PatchBuilderV7
                     throw new IOException("Staged output identity changed before move: " + stagedPaths[i]);
 
                 var item = new PublishedFile { Path = finalPaths[i], Identity = stagedIdentity, MoveCompleted = false };
-                published.Add(item); // register the staged inode before the move/readback failure window
+                published.Add(item); // record intent, but rollback may touch the path only after Move succeeds
+                if (beforeMove != null) beforeMove(i, finalPaths[i]);
                 File.Move(stagedPaths[i], finalPaths[i]);
                 item.MoveCompleted = true;
                 if (afterMove != null) afterMove(i, finalPaths[i]);
@@ -500,9 +513,14 @@ class PatchBuilderV7
                 PublishedFile item = published[i];
                 try
                 {
-                    bool removed = DeleteFileIfIdentityMatches(item.Path, item.Identity);
-                    if (item.MoveCompleted && !removed)
-                        cleanupErrors.Add("Ownership changed; preserved " + item.Path);
+                    // A failed Move never transferred ownership of the destination path.
+                    // In particular, do not delete an external hard link to the staged inode.
+                    if (item.MoveCompleted)
+                    {
+                        bool removed = DeleteFileIfIdentityMatches(item.Path, item.Identity);
+                        if (!removed)
+                            cleanupErrors.Add("Ownership changed; preserved " + item.Path);
+                    }
                 }
                 catch (Exception cleanupError) { cleanupErrors.Add(item.Path + ": " + cleanupError.Message); }
             }
