@@ -17,106 +17,71 @@
 
 ## 2. 功能详解（开/关对比 + 专业术语 + 大白话 + English）
 
-### 2.1 0B:86 实时 SPI 寄存器通道 / 0B:86 Livehook SPI Bridge
+### 2.1 0B:86 命令与 SPI 映射候选 / 0B:86 Command-to-SPI Mapping Candidate
 
-- **开了有什么用（ON）**: 刷入魔改解放固件：在原厂固件的厂商自定义 HID 命令 0B:86 上挂载安全白名单转发钩子，允许开源驱动实时读取和微调光学传感器底层寄存器，同时完整保留原厂无线/有线协议与雷云基础兼容。
-- **关了有什么用（OFF）**: 刷回官方回滚包（Stock Rollback）：彻底清除魔改补丁，写入离线校验一致的官方原版代码段（版本号递增以配合更新器流程，实机是否允许恢复以设备实际校验为准）。
-- **专业术语说明**: 通过离线二进制差分与 Thumb/ARM 机器码注入，在 MCU 的 HID 报告分派路径中拦截 0B:86 私有子命令并路由至片上 SPI 传感器读写接口（带安全白名单与状态码校验）；配套回滚包仅保留原厂原始代码段并微调版本号以便官方刷写器直接覆盖还原。
-- **大白话说明**: 官方固件把传感器很多隐藏开关锁死了，不让软件改。刷入魔改固件相当于给鼠标开了一扇安全的后门，让我们自己的轻量纯 C 驱动能直接调底层开关；不想用时可运行配套回滚包刷回原厂代码段（注：离线校验一致，实机回滚行为需自行验证）。
-- **English Guide**: **Unlocked Livehook Firmware:** Injects a whitelisted 0B:86 HID-to-SPI bridge into the stock MCU firmware so lightweight open-source drivers can tune sensor registers directly without breaking stock USB/RF functions. **Stock Rollback:** Writes offline-verified stock Razer firmware code sections (physical rollback behavior unverified on hardware).
+- **静态分析结果**：源码与离线二进制分析包含 0B:86 命令分派、寄存器白名单与状态码检查。
+- **证据边界**：白名单检查只说明代码中存在限制逻辑，不证明实体设备接受命令、传感器寄存器写入成功或设备安全。
+- **English**: Source and offline binary analysis show a candidate 0B:86 dispatch path with register allowlists and status checks. This does not prove device acceptance, successful sensor writes, or hardware safety.
 
-### 2.2 板载 Flash 掉电持久化 / Onboard Flash Persistence (Block_A102)
+### 2.2 Block_A102 持久化映射候选 / Block_A102 Persistence Mapping Candidate (NOT VERIFIED)
 
-- **开了有什么用（ON）**: 点击写入 Flash（op=3 保存）：把当前所有 Gen-3 底层寄存器参数永久烧录进鼠标主控的 Block_A102 扇区；拔线、关机、换电脑、不开任何驱动都会自动生效。
-- **关了有什么用（OFF）**: 不写 Flash（仅 RAM 临时生效）或点击清除（op=3 0xFF）：只做临时测试，鼠标重启或断电后自动恢复出厂默认，适合临时验证（请仍遵循离线研究风险提示）。
-- **专业术语说明**: 通过魔改固件新增的 0B:86 op=3/op=4 指令，将打包后的寄存器配置结构体（flags/deadzone/landing/fpsOverride）写入主控片上 Flash 的 Block_A102 保留块（含 0xA5 有效魔数），每次 MCU 上电或传感器复位后由固件自动重放。
-- **大白话说明**: 普通改寄存器关机就没了；开了板载持久化就是直接写进鼠标肚子里，去网吧、换电脑、彻底关掉驱动，你的魔改参数照样全生效。想试手感时先别写 Flash，试满意了再点保存。
-- **English Guide**: **Save to Flash (op=3):** Permanently stores Gen-3 register overrides in MCU onboard Flash (Block_A102, magic 0xA5) so settings survive power cycles, reboots, and driver-free PCs. **RAM-Only / Clear (op=3 0xFF):** Safe temporary testing that resets to stock on reboot.
+- **源码候选路径**：离线分析发现 op=3/op=4 与 Block_A102 偏移、0xA5 标记的关联代码。
+- **未验证事项**：没有真机证据证明实体设备实际写入 Flash、参数跨断电保持、自动重放或清除后恢复默认。
+- **English**: Offline analysis identifies candidate op=3/op=4 handling associated with Block_A102 offsets and a 0xA5 marker. Actual flash writes, persistence across power cycles, replay, and clear behavior are **NOT VERIFIED**.
 
 ### 2.3 40 脉冲帧同步 / 16K 锁频 / 自由异步 / Frame Sync, 16K Lock & Free Async
-
-- **开了有什么用（ON）**: 开启 Frame Sync（帧同步）或 16K 锁频：通过底层 SPI 寄存器强制传感器内部图像采集帧率与无线/有线回报节拍锁定，或锁死在 16000 FPS 高帧率，消除传感器动态降频带来的手感发飘。
-- **关了有什么用（OFF）**: 切回 Free Async（自由异步）或 Stock Reset（恢复原厂）：恢复传感器原厂自适应变频策略，静态或慢速移动时自动降帧省电，无线续航回到官方水平。
-- **专业术语说明**: 直接写入光学传感器内部帧率控制与同步寄存器（如 Focus Pro 50K Gen-3 的 24:0x40/0x41/0x46 + 6:0x53 配合 40-pulse 软重训，或 PAW3950 的帧率/同步寄存器组），解除原厂固件为功耗做的动态降帧限制，保证高速甩枪与微调起始阶段维持恒定帧率与零相位漂移。
-- **大白话说明**: 原厂鼠标为了省电，你手慢下来时传感器会偷偷降帧，突然甩枪那一瞬间偶尔会有轻微滞后感。开了帧同步或 16K 锁频就是让传感器一直保持满血高帧率待命，急停微调更脆；关了/恢复原厂就更省电。
-- **English Guide**: **Frame Sync / 16K Lock ON:** Locks the optical sensor's internal capture rate to the polling cadence (using 40-pulse soft-retrain on Gen-3) or pins it at 16,000 FPS to eliminate dynamic downclocking latency. **Free Async / Stock Reset:** Restores adaptive factory frame-rate scaling for maximum wireless battery life.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.4 独立传感器 FPS 锁定（含防掉帧保护） / Independent Sensor FPS Override (with Guard)
-
-- **开了有什么用（ON）**: 开启独立传感器 FPS：手动指定传感器底层扫描帧率（且驱动强制要求目标 FPS 不低于当前回报率 targetFps >= curPollingHz），兼顾恒定手感与可控功耗。
-- **关了有什么用（OFF）**: 关闭覆盖（原厂自动）：交给传感器内部固件按移动速度自动升降扫描帧率。
-- **专业术语说明**: 通过传感器帧周期寄存器覆写固定扫描频率。驱动层内置安全护栏（targetFps >= curPollingHz），防止传感器帧率低于 USB/RF 回报率引发零位移空包（Empty Reports）与频谱混叠。
-- **大白话说明**: 可以自己定传感器每秒拍多少张路面照片，不用非得拉满 16K 费电，也不会被原厂乱降频。驱动自带保护，不让你把帧率设得比回报率还低，防止出现假高回报率空包。
-- **English Guide**: **ON:** Pins sensor capture FPS to a chosen fixed value while enforcing targetFps >= curPollingHz in the driver to prevent empty reports or aliasing. **OFF:** Lets the sensor dynamically scale FPS with hand speed.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.5 直线修正 / Angle Snapping
-
-- **开了有什么用（ON）**: 开启直线修正：传感器内部算法会把接近水平或垂直的轻微手抖拉直，画直线、拉横向爆头线更稳。
-- **关了有什么用（OFF）**: 关闭直线修正（FPS 推荐）：100% 输出真实手部微调轨迹，斜向微调和精细跟枪完全不被算法干预。
-- **专业术语说明**: 使能光学传感器内部直线预测滤波器（如 Gen-3 寄存器 0:0x56 写入 0x0D，关闭为 0x00），对低幅值正交轴分量施加抑制阈值以拟合水平/垂直直线。
-- **大白话说明**: 开了以后系统会帮你把歪一点的横线/竖线强行掰直，适合绘图或只拉纯水平线；但打 FPS 精细跟枪和斜着拉枪时会感觉被吸附发黏，竞技玩家默认关掉。
-- **English Guide**: **ON:** Enables on-sensor straight-line prediction (e.g., Gen-3 reg 0:0x56 = 0x0D) to smooth out minor vertical/horizontal wobble. **OFF (Recommended for FPS):** Raw unmodified 1:1 tracking with zero line magnetism.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.6 禁用传感器休眠 / Disable Sensor Rest Mode
-
-- **开了有什么用（ON）**: 开启禁用休眠：传感器永不进入 Rest1/Rest2/Rest3 低功耗降频态，架枪几秒不动再瞬间拉枪零唤醒延迟。
-- **关了有什么用（OFF）**: 关闭禁用休眠（原厂默认）：鼠标静止片刻后自动降频休眠，大幅延长无线续航，轻微移动即可唤醒。
-- **专业术语说明**: 置位光学传感器休眠禁止标志位（如 Gen-3 寄存器 0:0x40 bit7，或 PAW3950 对应 Run/Rest 控制位），阻止内部状态机从 Run 态切入低帧率 Rest 态，彻底消除静止架点后的首帧唤醒延迟。
-- **大白话说明**: 打狙架点不动时，原厂鼠标过一会儿会让传感器打个盹，突然出人拉枪那一下会慢半拍。开了禁用休眠就是让传感器一直瞪大眼睛不睡觉，架枪秒拉最跟手；代价是无线掉电会明显变快。
-- **English Guide**: **ON:** Forces the sensor to stay in active Run mode (e.g., Gen-3 reg 0:0x40 bit7), eliminating wake-up lag after holding an angle stationary. **OFF (Stock):** Allows automatic Rest1/2/3 sleep states for much longer wireless battery life.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.7 CPI 降档控制 / CPI Downshift Control
-
-- **开了有什么用（ON）**: 关闭/抑制 CPI 自动降档：防止传感器在特定低速或高 DPI 工况下内部切换分频档位，保证整个速度区间内分辨率与响应一致。
-- **关了有什么用（OFF）**: 维持原厂 CPI 降档策略：保持雷蛇出厂默认的内部动态分辨率/功耗管理行为。
-- **专业术语说明**: 控制光学传感器内部 CPI 动态降档/分频控制位（如 Gen-3 寄存器 5:0x44 bit6），抑制低速或过渡区间的内部档位切换引起的微小灵敏度非线性变化。
-- **大白话说明**: 防止传感器在慢速微调时自己悄悄换挡导致手感忽快忽慢。追求极致一致手感的玩家建议禁用降档；日常使用保持原厂即可。
-- **English Guide**: **Force Off / Disable Downshift:** Prevents internal sensor CPI divider shifts across speed transitions for uniform micro-adjustment feel (e.g., Gen-3 reg 5:0x44 bit6). **Stock:** Retains factory dynamic management.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.8 死区阈值 / Deadzone (Focus Pro 50K Gen-3)
-
-- **开了有什么用（ON）**: 设为 Low (0x20) 或 High (0x28)：过滤极微小的传感器底噪或桌面震动，防止高敏下光标静止微颤。
-- **关了有什么用（OFF）**: 设为 Off (0x00，推荐)：完全关闭死区过滤，哪怕 1 个 Count 的极细微压枪与微调也立刻响应。
-- **专业术语说明**: 写入 Focus Pro 50K Gen-3 寄存器 6:0x6B（掩码 0x3F）：0x00=关闭，0x20=低死区，0x28=高死区。用于滤除亚像素光学噪声或高增益表面抖动。
-- **大白话说明**: 死区就是把特别小的手抖直接当成没动。除非你的鼠标垫反光太强导致手不动光标自己颤，否则打 FPS 一定要关掉（0x00），这样极细微的拉枪才不会发涩。
-- **English Guide**: **Low (0x20) / High (0x28):** Filters tiny micro-movements/surface noise via Gen-3 reg 6:0x6B (mask 0x3F). **Off (0x00, Recommended):** Immediate 1-count micro-adjustment response.
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
 ### 2.9 着陆响应 / Landing Response (Focus Pro 50K Gen-3)
+- **源码候选 / Source candidate**：本节描述离线源码与寄存器映射中的设计路径，不代表实体设备已接受、功能已生效或性能已改善。
+- **NOT VERIFIED**：真实设备上的开关效果、延迟、帧率、功耗、续航、稳定性及恢复行为均未完成独立验证。
+- **English**: This section describes source-level and register-mapping intent only. Hardware acceptance, feature behavior, performance, latency, FPS, power, battery life, stability, and recovery remain **NOT VERIFIED**.
 
-- **开了有什么用（ON）**: 切换零阻尼裸感（00/00）或 V3P 干脆档（02/02）：削弱原厂落地阻尼，抬鼠回落瞬间更干脆跟手。
-- **关了有什么用（OFF）**: 默认原厂柔稳档（02/20）：保持 Focus Pro 50K Gen-3 出厂标定的落地恢复与防跳抑制。
-- **专业术语说明**: 联合写入 Gen-3 寄存器 12:0x4D 与 24:0x54（支持 00/00 零阻尼裸感、02/02 V3P 干脆档、02/20 V4P 原厂柔稳档），精细调节传感器重新贴近表面时的表面锁定门槛与恢复滤波。
-- **大白话说明**: 专门管抬起鼠标再放回垫子那一瞬间的手感。原厂默认是 02/20 柔稳防跳，觉得偏黏可以切 02/02 或 00/00 裸感试试。
-- **English Guide**: **Tuned (00/00 Zero-Damping or 02/02 V3P Crisp):** Reduces factory landing damping via Gen-3 regs 12:0x4D + 24:0x54 for snappier touchdown feel. **Stock (02/20 Soft):** Factory V4 Pro landing calibration.
+## 3. 离线构建与验证边界 / Offline Build & Validation Boundary
 
-## 3. 使用说明与安全回滚 / Usage & Safe Rollback Guide
+> **仅限离线研究 / Offline research only**：本仓库没有独立真机刷写、功能读回、Block_A102 写入/清除、断电持久化、MCUboot swap、降级恢复或 Synapse 共存验收。所有生成的 Unlock/Rollback 文件均为离线候选，不是经验证的设备更新器。
+> **不要运行候选 EXE，不要连接设备刷写、降级或恢复，不要执行 USB/HID 写操作。**
+> Do not run generated candidates or use them to flash, downgrade, recover, or write to USB/HID devices.
 
-### 中文刷写与回滚步骤
-1. 本仓库遵循零专有文件分发原则，**不在 Releases 分发预打包 EXE**。请先自备对应型号的雷蛇官方原版升级器，在本机运行 `build_vv4pro_offline.ps1` 合成解锁包与官方回滚包，并核对 `release-checksums.json` 中的 SHA-256。
-2. **关闭所有鼠标软件并有线直连**：刷写前请先完全退出 **Razer Synapse（雷云）**、**ViperV4ProConfig** / **RazerConfig** 以及其他所有鼠标控制软件，避免占用 USB HID 通道；按更新器提示先关闭鼠标电源，再用随附 USB 线将鼠标直连电脑主板后置 USB 口（不要经过不稳定拓展坞）。
-3. **按官方更新器指引连接设备**：将鼠标与接收器直连主板后置 USB 口并按更新器提示操作（本项目仅改动鼠标端主控补丁，**不会修改接收器固件**）；刷写过程中切勿拔线或断电。
-4. **刷完直接关闭即可**：进度条走完 **1% → 100%** 并自动重启后，**无论界面显示「更新完成」还是重新退回「需要更新。」，都直接关闭更新器即可继续使用**（Unlock 包已同步更新内部版本号，正常应显示「更新完成」；**Rollback 官方回滚包**将版本号递增至 `v1.13.99` 以绕过降级拦截，同时还原原厂代码段；实机是否允许降级恢复以设备实际反馈为准）。
-5. **验证与使用**：打开配套轻量驱动 **ViperV4ProConfig**（https://github.com/qimosakuyu/ViperV4ProConfig），修改任意高级传感器项并点击「应用」，看到底部提示「已回读确认」即代表解锁固件已生效（切勿仅凭固件版本号判断是否刷成功）。
-6. **一键回滚官方原厂**：任何时候想恢复原厂固件，关闭所有鼠标软件后运行配套的 `Rollback` / `StockRollback` 官方回滚包，同样只刷鼠标端，进度走到 100% 重启后关闭更新器即可刷回离线校验一致的官方代码段（实机是否允许降级及恢复需自行验证）。
-
-### English Flashing & Rollback Guide
-1. Following our zero-vendor-binary policy, **no pre-built EXE is distributed in Releases**. Obtain the official Razer stock updater independently, run `build_vv4pro_offline.ps1` locally to synthesize the unlock and rollback updaters, and verify SHA-256 checksums against `release-checksums.json`.
-2. **Close all mouse software & connect wired directly**: Fully exit **Razer Synapse**, **RazerConfig**, and any other mouse utilities before flashing. Power the mouse off if prompted, then plug it directly into a motherboard rear USB port with the stock USB cable (avoid unstable USB hubs).
-3. **Follow the official updater connection flow**: Connect directly to a motherboard rear USB port and follow updater prompts (patches modify mouse MCU code only; dongle firmware is untouched). Never unplug during flashing.
-4. **Close the updater once 100% finishes**: After progress runs **1% → 100%** and the mouse reboots, **close the updater regardless of whether it says "Update Complete" or loops back to "Update Required"** (The Unlock build bumps internal version bytes and should show "Update Complete"; the **Rollback** package bumps the version to `v1.13.99` to bypass downgrade checks while restoring stock code sections; actual hardware rollback behavior is unverified.)
-5. **Verify & configure**: Open **ViperV4ProConfig** (https://github.com/qimosakuyu/ViperV4ProConfig), apply an advanced sensor setting, and confirm readback verification succeeds (do not rely on the displayed firmware version alone).
-6. **Stock Rollback**: To revert to stock code sections, close all mouse software and run the companion `v1.13.99_StockRollback` updater; offline payload hashes match stock sections, while real-hardware rollback remains unverified.
-
-> **验证说明 / Verification Notice**: 所有构建、反汇编/模拟测试及校验均在离线环境完成；未标注实机验证的版本默认 `physical_confirmation: false`，刷机前请务必保留对应官方回滚包。 / All builds, emulation tests, and checksum audits are performed offline; unless explicitly stated otherwise, `physical_confirmation: false`—always keep the stock rollback package on hand.
+- 允许范围：源码阅读、离线构建、静态分析、模拟测试、文件完整性与 SHA-256 校验。
+- NOT VERIFIED：实体设备是否接受候选包、Flash 是否写入、断电后是否保持、清除是否恢复默认、双槽启动/回滚效果、无线与电池表现。
+- 不要把源码中的寄存器映射、状态机或 UI 选项描述为已在设备生效；任何真机验证需单独授权并由独立验收记录原始证据。
 
 ## 4. 为什么没有 20K 锁相档？以及毒蝰 V4 Pro vs 毒蝰 V3 Pro 深度对比
 ## 4. Why 16K Is the PLL Ceiling & Viper V4 Pro vs Viper V3 Pro Comparison
 
-### 4.1 能不能强行写 20,000 FPS（20K）？大白话实话实说
-- **硬结论**：在锁相模式（Frame Sync）下**不能**写 20K，16K 已经是 Focus Pro 50K Gen-3 芯片 `b24:0x41` 锁相分频器的物理天花板。
-- **专业原因**：V4 Pro 的锁相基准拍本身就是 16K（由原厂 `ModeA_8K` 发 40 个 `125 µs` 硬件脉冲锁相训练得出），`b24:0x41` 是 2 的幂次分频寄存器：`0x10`=16K（不分频，已到顶）、`0x11`=8K（/2）、`0x12`=4K（/4）、`0x13`=2K（/8）、`0x14`=1K（/16）。它下面没有 20K 对应的分频档，硬写未定义字节只会让锁相环失锁、光标乱跳。
-- **想突破 16K 锁相上限的正确玩法**：开启 **自由异步高响应（Free Async）**（关掉 `b24:0x40`/`b24:0x46` 锁相，通过 `b7:40` 事务把 `b6:0x53` 设为 `0x01`），再把静止死区设 `0x00`、落地平滑设 `00/00`、关掉 CPI 降档。这样传感器彻底脱离 16K 锁相框，按芯片原生高响应周期自由冲刺。
-- **English Summary**: On Focus Pro 50K Gen-3, `b24:0x41` is a power-of-2 divider on a 16K base (`0x10`=16K max, `0x11`=8K, `0x12`=4K, `0x13`=2K, `0x14`=1K). Writing an undefined value for 20K breaks PLL lock. To go beyond 16K lock, use **Free Async** (`b6:0x53=0x01`) with `0x00` deadzone and `00/00` landing.
+### 4.1 20,000 FPS 锁相设置的离线分析 / Offline Analysis of 20,000 FPS Lock Settings
+- **离线分析结论（非真机验证）**：当前源码/寄存器映射仅找到 16K 基准及其分频候选，未找到可证实的 20K 锁相设置。不能据此宣称实体设备的物理上限，也不要尝试写入未定义寄存器值。
+- **静态分析说明**：源码将 `b24:0x41` 作为分频候选字段，列出 `0x10` 至 `0x14` 的档位映射；寄存器语义、设备端接受情况及锁相行为均未完成真机验证。
+- **其他候选路径**：源码包含 Free Async 相关配置候选，但其设备端行为、帧率、延迟、稳定性与功耗均未验证；本说明不构成使用或刷写指引。
+- **English Summary**: Offline source/register analysis identifies candidate 16K-based divider values and no confirmed 20K lock setting. This is not a verified physical limit; device acceptance and PLL behavior remain **NOT VERIFIED**. Do not write undefined register values or run generated candidates.
 
 ### 4.2 毒蝰 V4 Pro（Gen-3）vs 毒蝰 V3 Pro（PAW3950）大白话 + 专业对比
 
@@ -140,7 +105,7 @@
 
 | 定位标签 / Role | 对应预设 / Preset | 一句话结论 / Why |
 | --- | --- | --- |
-| **最省电 / Best Battery** | **① V4P 原厂柔稳** | 保留原厂自适应降帧与休眠策略，续航 100% 等同官方原厂最长水平，玻璃垫/震动桌面最稳。 |
+| **最省电 / Best Battery** | **① V4P 原厂柔稳** | 保留原厂自适应降帧与休眠策略，续航、功耗与不同表面的稳定性均未完成独立真机测量；不作官方续航水平或最佳省电承诺。 |
 | **最兼顾（手感+续航）/ Best Balance** | **② V3P 经典干脆** | 去掉 V4 Pro 发黏的厚重落地平滑（02/02）并关掉 CPI 降档，手感秒变毒蝰 V3 Pro 干脆味，同时不开 16K 高频，续航几乎不掉。 |
 | **性能解放最强（锁相天花板·主力推荐）/ Strongest Locked** | **③ 16K 极脆锁相** | 死区归零 + 关降档 + 拉满芯片锁相物理天花板 16,000 FPS，长跟枪均匀度与急停跟手度综合最强；代价是无线掉电明显加快。 |
 | **性能解放最强（破锁相原始冲劲）/ Strongest Raw Uncapped** | **④ 自由异步裸感** | 拆光全部落地平滑（00/00）、死区（0）与 40 拍锁相框（b6:53=0x01），脱离 16K 锁相限制，起手原始冲劲最大；代价是重拍鼠标落点可能微跳、慢速跟枪均匀度略低于 ③ 档。 |
@@ -152,6 +117,9 @@
 - **English**: Unlike Viper V3 Pro's continuous period counter (`07:42`), Viper V4 Pro (Focus Pro 50K Gen-3, Chip ID `0x5A`) uses a power-of-2 divider (`b24:0x41`) locked to a 16K base clock (`0x10`=16K max `/1`, `0x11`=8K `/2`, `0x12`=4K `/4`, `0x13`=2K `/8`, `0x14`=1K `/16`). Writing an undefined value breaks PLL lock. Use **Preset 4 (Free Async Raw)** to uncap beyond 16K lock.
 
 ## 5. 四档一键手感预设彻底讲透（不讲虚词，全大白话 + 中英对照）
+
+> **预设证据边界 / Preset evidence boundary**：以下名称和描述仅对应源码/寄存器候选设计意图；没有真机盲测数据，不构成手感、竞技表现、功耗或续航推荐。
+
 ## 5. Plain-Language Guide to the 4 One-Click Feel Presets (ZH / EN)
 
 很多玩家看到「柔稳 / 干脆 / 锁相 / 自由异步」还是不知道自己该点哪个。下面直接用**打游戏时手底下的真实感觉**把 4 档讲透，每一档都列清：**实际手感、适合什么游戏/垫子、背后改了哪 5 个参数、有什么代价**。
@@ -238,5 +206,5 @@
 ### 附：点完一键预设后怎么真正生效？
 1. 在第 5 页点击 ① / ② / ③ / ④ 任意一档（软件会帮你自动填好所有下拉框）。
 2. 点窗口底部的 **「应用」**（把死区、落地平滑、CPI 降档、独立帧率写入鼠标）。
-3. 再点第 5 页的 **「应用并存板载」**（把锁相/16K/自由异步状态写入板载 Flash Block_A102）。
+3. UI 中的“应用并存板载”仅对应源码中的候选功能标签；设备端写入与持久化尚未验证，不要在实体设备上操作。
 4. 以后关机、拔线、换电脑、不开任何驱动，这套手感都会永久留在鼠标里；想恢复原厂随时点 **「清除恢复原厂」**。

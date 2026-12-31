@@ -110,7 +110,7 @@ class PatchBuilderV7
                 outDir = Path.Combine(Path.GetDirectoryName(stockExe), "patched");
             Directory.CreateDirectory(outDir);
 
-            string tmpDir = Path.Combine(Path.GetTempPath(), "viperv4_patch_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            string tmpDir = Path.Combine(outDir, ".viperv4_patch_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tmpDir);
             try
             {
@@ -120,8 +120,15 @@ class PatchBuilderV7
                 string patchedRes = Path.Combine(tmpDir, "DeviceUpdater_v" + FW_VER_STR + ".resources");
                 string rollbackRes = Path.Combine(tmpDir, "DeviceUpdater_v" + RB_VER_STR + "_Rollback.resources");
 
-                string livehookExe = Path.Combine(outDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + FW_VER_STR + "_livehook_persist.exe");
-                string rollbackExe = Path.Combine(outDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + RB_VER_STR + "_StockRollback.exe");
+                string livehookExe = Path.Combine(tmpDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + FW_VER_STR + "_livehook_persist.exe");
+                string rollbackExe = Path.Combine(tmpDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + RB_VER_STR + "_StockRollback.exe");
+                string stagedManifestPath = Path.Combine(tmpDir, "firmware_manifest.json");
+                string finalLivehookExe = Path.Combine(outDir, Path.GetFileName(livehookExe));
+                string finalRollbackExe = Path.Combine(outDir, Path.GetFileName(rollbackExe));
+                string finalManifestPath = Path.Combine(outDir, "firmware_manifest.json");
+                EnsureNewOutput(finalLivehookExe);
+                EnsureNewOutput(finalRollbackExe);
+                EnsureNewOutput(finalManifestPath);
 
                 Console.WriteLine("Input stock updater: " + stockExe);
                 ExtractFromStockUpdater(stockExe, stockRes, stockSuit2);
@@ -158,7 +165,7 @@ class PatchBuilderV7
                     Array.Copy(newBl, 0, suit2, off, 4);
                 }
 
-                // 3b. 挂钩 6 处 Mode A..D 调用点，支持传感器内部 FPS 与 USB 轮询率独立解耦（断电持久，排除 Mode E）
+                // 3b. 挂钩 6 处 Mode A..D 调用点，支持传感器内部 FPS 与 USB 轮询率独立解耦（离线候选逻辑，排除 Mode E；断电行为未验证）
                 for (int ci = 0; ci < MODE_CALL_SITES.GetLength(0); ci++)
                 {
                     uint callRt = MODE_CALL_SITES[ci, 0];
@@ -209,10 +216,14 @@ class PatchBuilderV7
                 VerifyUpdater(stockExe, livehookExe, patchedSuit2, FW_VER_STR);
                 VerifyUpdater(stockExe, rollbackExe, stockSuit2, RB_VER_STR);
 
-                // 8. 自动生成 ViperConfig4 所需的 firmware_manifest.json
-                WriteManifest(outDir, livehookExe, rollbackExe);
+                // 8. Stage the manifest beside both verified EXEs; publish it last as the completion record.
+                WriteManifest(tmpDir, livehookExe, rollbackExe);
+                if (!File.Exists(stagedManifestPath)) throw new IOException("Staged firmware manifest was not created");
+                PublishOutputSet(
+                    new string[] { livehookExe, rollbackExe, stagedManifestPath },
+                    new string[] { finalLivehookExe, finalRollbackExe, finalManifestPath });
 
-                Console.WriteLine("=== v" + FW_VER_STR + " PERSISTENT LIVEHOOK (+16K ASYNC) BUILD & VERIFY PASSED ===");
+                Console.WriteLine("=== v" + FW_VER_STR + " OFFLINE CANDIDATE BUILD & VERIFIED OUTPUT SET PASSED ===");
                 Console.WriteLine("Output directory: " + outDir);
                 return 0;
             }
@@ -284,33 +295,91 @@ class PatchBuilderV7
             "  \"releases\": [\n" +
             "    {\n" +
             "      \"version\": \"" + FW_VER_STR + "\",\n" +
-            "      \"title\": \"v" + FW_VER_STR + " Livehook 持久化版（全五档 1K/2K/4K/8K/16K 帧同步自由开关 + 全 8B 清槽 + 全防砖护栏）\",\n" +
+            "      \"title\": \"v" + FW_VER_STR + " Livehook 离线研究候选（帧同步/传感器配置映射；真机 NOT VERIFIED）\",\n" +
             "      \"date\": \"2026-12-27\",\n" +
             "      \"type\": \"custom\",\n" +
             "      \"file\": \"ViperV4Pro_00E600E5_FirmwareUpdater_v" + FW_VER_STR + "_livehook_persist.exe\",\n" +
             "      \"sha256\": \"" + lhSha + "\",\n" +
             "      \"notes\": [\n" +
-            "        \"【核心新增】放开 1K/2K/4K/8K/16K 全五档帧同步自由开关（含 flags=0x18 16K 异步）；apply_persistent_cfg 严格核验 (b24:40==0x41, b24:41, b6:57) 配对（Mode A 0x11/0x64、Mode B 0x12/0x32、Mode C 0x13/0x19、Mode D 0x14/0x19）。\",\n" +
-            "        \"【清槽加固】清空板载高级设置命令（op=3, flags=0xFF）清零全部 8 字节持久槽（0x04008BE4..0x04008BEB），消除历史残留位。\",\n" +
-            "        \"【安全铁律】保留全部 8 项防砖护栏（cmd 0x8E 兜底、op 边界校验、handle!=0、SPI 读回判零、apc_restore_8k、DEVVER 锚点、TLV/ZIP 边界），绝不挂钩 Mode E 低电/充电态，RISC-V 与 Bootloader 0 字节改动。\"\n" +
+            "        \"源码包含多档帧同步与配置重放候选逻辑；实体设备是否接受、切档行为、断电保持和性能表现均未完成真机验证。\",\n" +
+            "        \"源码包含槽位清理命令路径；设备端槽位布局、写入和清理效果均未实测。\",\n" +
+            "        \"本清单只描述离线源码检查点，不构成防砖、安全性、兼容性或真机生效保证。\"\n" +
             "      ]\n" +
             "    }\n" +
             "  ],\n" +
             "  \"rollback\": {\n" +
             "    \"targetStockVersion\": \"1.04.01\",\n" +
             "    \"updaterCompareVersion\": \"" + RB_VER_STR + "\",\n" +
-            "    \"title\": \"撤销更新 · 无损回滚至原厂固件 v1.04.01 (" + RB_VER_STR + ")\",\n" +
+            "    \"title\": \"离线原厂恢复候选 v1.04.01 (" + RB_VER_STR + ")\",\n" +
             "    \"file\": \"ViperV4Pro_00E600E5_FirmwareUpdater_v" + RB_VER_STR + "_StockRollback.exe\",\n" +
             "    \"sha256\": \"" + rbSha + "\",\n" +
             "    \"notes\": [\n" +
             "      \"内嵌与雷蛇官方 v1.04.01_r1 逐字节完全一致的原厂 Suit2.bin 鼠标固件镜像。\",\n" +
-            "      \"可将任意 <= " + FW_VER_STR + " 的自定义 Livehook 固件一键还原为纯原厂 1.04.01 状态。\",\n" +
-            "      \"刷写前请务必切换为 USB 有线直连（PID 0x00E5），过程中切勿拔线。\"\n" +
+            "      \"候选内容来自离线校验的官方原版 Suit2.bin；设备是否接受降级及恢复效果均未完成真机验证。\",\n" +
+            "      \"本候选不提供已验证的刷写步骤，不要据此运行更新器或执行设备写入。\"\n" +
             "    ]\n" +
             "  }\n" +
             "}\n";
-        File.WriteAllText(Path.Combine(outDir, "firmware_manifest.json"), json, new UTF8Encoding(false));
+        WriteNewFile(Path.Combine(outDir, "firmware_manifest.json"), new UTF8Encoding(false).GetBytes(json));
         Console.WriteLine("Wrote patched\\firmware_manifest.json");
+    }
+
+    static void EnsureNewOutput(string path)
+    {
+        try { File.GetAttributes(path); throw new IOException("Refusing to overwrite existing output: " + path); }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
+    }
+
+    static void WriteNewFile(string path, byte[] bytes)
+    {
+        using (var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            fs.Write(bytes, 0, bytes.Length);
+            fs.Flush(true);
+        }
+    }
+
+    sealed class PublishedFile { public string Path; public long Length; public DateTime CreationUtc; public string Sha256; }
+
+    static void PublishOutputSet(string[] stagedPaths, string[] finalPaths)
+    {
+        if (stagedPaths == null || finalPaths == null || stagedPaths.Length == 0 || stagedPaths.Length != finalPaths.Length)
+            throw new ArgumentException("Staged/final output arrays must have the same non-zero length");
+        for (int i = 0; i < finalPaths.Length; i++) EnsureNewOutput(finalPaths[i]);
+        var published = new List<PublishedFile>();
+        try
+        {
+            for (int i = 0; i < stagedPaths.Length; i++)
+            {
+                if (!File.Exists(stagedPaths[i])) throw new FileNotFoundException("Staged output missing", stagedPaths[i]);
+                byte[] stagedBytes = File.ReadAllBytes(stagedPaths[i]);
+                string expectedSha = Sha256Hex(stagedBytes);
+                File.Move(stagedPaths[i], finalPaths[i]);
+                var info = new FileInfo(finalPaths[i]);
+                if (info.Length != stagedBytes.Length || Sha256Hex(File.ReadAllBytes(finalPaths[i])) != expectedSha)
+                    throw new IOException("Published output readback mismatch: " + finalPaths[i]);
+                published.Add(new PublishedFile { Path = finalPaths[i], Length = info.Length, CreationUtc = info.CreationTimeUtc, Sha256 = expectedSha });
+            }
+        }
+        catch (Exception publishError)
+        {
+            var cleanupErrors = new List<string>();
+            for (int i = published.Count - 1; i >= 0; i--)
+            {
+                PublishedFile item = published[i];
+                try
+                {
+                    if (!File.Exists(item.Path)) continue;
+                    var info = new FileInfo(item.Path);
+                    bool stillOurs = info.Length == item.Length && info.CreationTimeUtc == item.CreationUtc && Sha256Hex(File.ReadAllBytes(item.Path)) == item.Sha256;
+                    if (stillOurs) File.Delete(item.Path); else cleanupErrors.Add("Ownership changed; preserved " + item.Path);
+                }
+                catch (Exception cleanupError) { cleanupErrors.Add(item.Path + ": " + cleanupError.Message); }
+            }
+            if (cleanupErrors.Count > 0) throw new AggregateException("Output-set publication failed and rollback was incomplete: " + String.Join("; ", cleanupErrors), publishError);
+            throw;
+        }
     }
 
     static void VerifyStockSuit2(byte[] s2)
@@ -979,7 +1048,7 @@ class PatchBuilderV7
         for (int i = 0; i < 8; i++) outBytes[PE_SEC_DIR_OFF + i] = 0;
         uint newCk = CalcPeChecksum(outBytes, PE_CHECKSUM_OFF);
         Array.Copy(BitConverter.GetBytes(newCk), 0, outBytes, PE_CHECKSUM_OFF, 4);
-        File.WriteAllBytes(outExePath, outBytes);
+        WriteNewFile(outExePath, outBytes);
         Console.WriteLine("Packed {0} ({1} bytes, ck=0x{2:X8}) SHA256={3}", Path.GetFileName(outExePath), outBytes.Length, newCk, Sha256Hex(outBytes));
     }
 
