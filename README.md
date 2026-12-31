@@ -47,11 +47,11 @@
 - **着陆响应 / Landing Response (Focus Pro 50K Gen-3)**：源码映射若干落地响应候选值；实际恢复时间、落点变化和不同鼠标垫兼容性均未实测，不应在实体设备上尝试切档。
 
 详细开/关效果、专业术语说明、大白话解读及中英离线构建与验证边界说明，请直接查看 [USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md)。
-### 一眼看懂：哪档最强、哪档最省电、哪档最兼顾？ / At a Glance: Strongest vs Battery vs Balanced
+### 一眼看懂：四组候选参数的设计方向 / At a Glance: Four Candidate Parameter Sets
 
 | 定位标签 / Role | 对应预设 / Preset | 一句话结论 / Why |
 | --- | --- | --- |
-| **最省电 / Best Battery** | **① V4P 原厂柔稳** | 保留原厂自适应降帧与休眠策略，续航、功耗与不同表面的稳定性均未完成独立真机测量；不作官方续航水平或最佳省电承诺。 |
+| **原厂字段对照 / Stock-Field Reference** | **① 原厂值候选** | 源码采用原厂风格字段作为对照；自适应降帧、休眠、续航、功耗与表面稳定性均未完成独立真机测量。 |
 | **参数折中候选 / Candidate Balance** | **② 低平滑参数候选** | 源码组合了较低落地平滑值与 CPI 降档设置；实际手感及续航差异未测量。 |
 | **锁相分频候选 / Candidate Locked Divider** | **③ 16K 锁相参数候选** | 16K 是源码/反汇编推断的目标值；实际采样率、锁相效果、跟踪均匀度、延迟及无线功耗均未验证。 |
 | **自由异步候选 / Candidate Free-Async** | **④ 自由异步参数候选** | 源码意图关闭部分平滑/同步字段；是否脱离锁相、轨迹是否变化、是否产生落点微跳均未实测。 |
@@ -63,7 +63,7 @@
 - **English**: Unlike Viper V3 Pro's continuous period counter (`07:42`), Viper V4 Pro (Focus Pro 50K Gen-3, Chip ID `0x5A`) uses a power-of-2 divider (`b24:0x41`) locked to a 16K base clock (`0x10`=16K max `/1`, `0x11`=8K `/2`, `0x12`=4K `/4`, `0x13`=2K `/8`, `0x14`=1K `/16`). Writing an undefined value breaks PLL lock. Use **Preset 4 (Free Async Raw)** to uncap beyond 16K lock.
 
 
-详细逐项对比（实际手感、适合游戏/垫子、背后 5 个寄存器参数、代价及中英双语步骤）见：[USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md#5-四档一键手感预设彻底讲透不讲虚词全大白话--中英对照)
+详细逐项对比（源码参数候选、设计意图、寄存器映射、未验证事项及中英双语离线说明）见：[USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md#5-四档一键手感预设彻底讲透不讲虚词全大白话--中英对照)
 
 ## 离线复现与校验（3 步本地合成） / 3-Step Offline Build
 
