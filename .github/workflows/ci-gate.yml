@@ -139,6 +139,10 @@ jobs:
           print(f"PASS CI gate: {len(files)} files, {len(py_files)} py compiled, {json_count} json valid, 0 BOM, 0 leaks, 0 forbidden binaries")
           PY
 
+      - name: Run static no-overwrite regression for PatchBuilderV7
+        shell: bash
+        run: python -B test_output_guard.py
+
       - name: Run offline manifest and doc consistency check
         shell: bash
         run: python -B test_v4pro_manifest.py

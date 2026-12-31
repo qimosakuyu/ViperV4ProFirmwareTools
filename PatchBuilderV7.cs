@@ -122,6 +122,10 @@ class PatchBuilderV7
 
                 string livehookExe = Path.Combine(outDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + FW_VER_STR + "_livehook_persist.exe");
                 string rollbackExe = Path.Combine(outDir, "ViperV4Pro_00E600E5_FirmwareUpdater_v" + RB_VER_STR + "_StockRollback.exe");
+                string manifestPath = Path.Combine(outDir, "firmware_manifest.json");
+                EnsureNewOutput(livehookExe);
+                EnsureNewOutput(rollbackExe);
+                EnsureNewOutput(manifestPath);
 
                 Console.WriteLine("Input stock updater: " + stockExe);
                 ExtractFromStockUpdater(stockExe, stockRes, stockSuit2);
@@ -309,8 +313,23 @@ class PatchBuilderV7
             "    ]\n" +
             "  }\n" +
             "}\n";
-        File.WriteAllText(Path.Combine(outDir, "firmware_manifest.json"), json, new UTF8Encoding(false));
+        WriteNewFile(Path.Combine(outDir, "firmware_manifest.json"), new UTF8Encoding(false).GetBytes(json));
         Console.WriteLine("Wrote patched\\firmware_manifest.json");
+    }
+
+    static void EnsureNewOutput(string path)
+    {
+        if (File.Exists(path) || Directory.Exists(path))
+            throw new IOException("Refusing to overwrite existing output: " + path);
+    }
+
+    static void WriteNewFile(string path, byte[] bytes)
+    {
+        using (var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            fs.Write(bytes, 0, bytes.Length);
+            fs.Flush();
+        }
     }
 
     static void VerifyStockSuit2(byte[] s2)
@@ -979,7 +998,7 @@ class PatchBuilderV7
         for (int i = 0; i < 8; i++) outBytes[PE_SEC_DIR_OFF + i] = 0;
         uint newCk = CalcPeChecksum(outBytes, PE_CHECKSUM_OFF);
         Array.Copy(BitConverter.GetBytes(newCk), 0, outBytes, PE_CHECKSUM_OFF, 4);
-        File.WriteAllBytes(outExePath, outBytes);
+        WriteNewFile(outExePath, outBytes);
         Console.WriteLine("Packed {0} ({1} bytes, ck=0x{2:X8}) SHA256={3}", Path.GetFileName(outExePath), outBytes.Length, newCk, Sha256Hex(outBytes));
     }
 
