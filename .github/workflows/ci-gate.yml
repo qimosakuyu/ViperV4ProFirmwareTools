@@ -146,3 +146,16 @@ jobs:
       - name: Run offline manifest and doc consistency check
         shell: bash
         run: python -B test_v4pro_manifest.py
+
+  windows-output-transaction:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Run real Windows file-transaction fault tests
+        shell: pwsh
+        run: dotnet run --project tests/csharp/PatchBuilderV7.TransactionTests.csproj --configuration Release

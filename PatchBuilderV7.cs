@@ -24,6 +24,8 @@ using System.IO.Compression;
 using System.Resources;
 using System.Security.Cryptography;
 using System.Text;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 class PatchBuilderV7
 {
@@ -340,9 +342,127 @@ class PatchBuilderV7
         }
     }
 
-    sealed class PublishedFile { public string Path; public long Length; public DateTime CreationUtc; public string Sha256; }
+    const uint FILE_READ_ATTRIBUTES = 0x00000080;
+    const uint DELETE_ACCESS = 0x00010000;
+    const uint FILE_SHARE_ALL = 0x00000007;
+    const uint OPEN_EXISTING = 3;
+    const uint FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
+    const uint FILE_ATTRIBUTE_REPARSE_POINT = 0x00000400;
+    const int FileDispositionInfo = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct BY_HANDLE_FILE_INFORMATION
+    {
+        public uint FileAttributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
+        public uint VolumeSerialNumber;
+        public uint FileSizeHigh;
+        public uint FileSizeLow;
+        public uint NumberOfLinks;
+        public uint FileIndexHigh;
+        public uint FileIndexLow;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct FILE_DISPOSITION_INFO
+    {
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool DeleteFile;
+    }
+
+    struct FileIdentity : IEquatable<FileIdentity>
+    {
+        public uint VolumeSerialNumber;
+        public uint FileIndexHigh;
+        public uint FileIndexLow;
+        public bool Equals(FileIdentity other)
+        {
+            return VolumeSerialNumber == other.VolumeSerialNumber &&
+                   FileIndexHigh == other.FileIndexHigh && FileIndexLow == other.FileIndexLow;
+        }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateFileW")]
+    static extern SafeFileHandle CreateFileW(string fileName, uint desiredAccess, uint shareMode,
+        IntPtr securityAttributes, uint creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool GetFileInformationByHandle(SafeFileHandle handle, out BY_HANDLE_FILE_INFORMATION info);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool SetFileInformationByHandle(SafeFileHandle handle, int fileInformationClass,
+        ref FILE_DISPOSITION_INFO info, uint bufferSize);
+
+    static FileIdentity GetFileIdentity(string path)
+    {
+        using (SafeFileHandle handle = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_ALL,
+            IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, IntPtr.Zero))
+        {
+            if (handle.IsInvalid) throw new IOException("Cannot open file identity handle: " + path, Marshal.GetLastWin32Error());
+            BY_HANDLE_FILE_INFORMATION info;
+            if (!GetFileInformationByHandle(handle, out info))
+                throw new IOException("Cannot read file identity: " + path, Marshal.GetLastWin32Error());
+            if ((info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+                throw new IOException("Reparse-point output is not allowed: " + path);
+            return new FileIdentity {
+                VolumeSerialNumber = info.VolumeSerialNumber,
+                FileIndexHigh = info.FileIndexHigh,
+                FileIndexLow = info.FileIndexLow
+            };
+        }
+    }
+
+    static bool DeleteFileIfIdentityMatches(string path, FileIdentity expected)
+    {
+        using (SafeFileHandle handle = CreateFileW(path, DELETE_ACCESS | FILE_READ_ATTRIBUTES, FILE_SHARE_ALL,
+            IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, IntPtr.Zero))
+        {
+            if (handle.IsInvalid)
+            {
+                int error = Marshal.GetLastWin32Error();
+                if (error == 2 || error == 3) return true; // already absent
+                throw new IOException("Cannot open published file for identity-checked cleanup: " + path, error);
+            }
+            BY_HANDLE_FILE_INFORMATION info;
+            if (!GetFileInformationByHandle(handle, out info))
+                throw new IOException("Cannot read published file identity: " + path, Marshal.GetLastWin32Error());
+            if ((info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) return false;
+            var actual = new FileIdentity {
+                VolumeSerialNumber = info.VolumeSerialNumber,
+                FileIndexHigh = info.FileIndexHigh,
+                FileIndexLow = info.FileIndexLow
+            };
+            if (!actual.Equals(expected)) return false;
+            var disposition = new FILE_DISPOSITION_INFO { DeleteFile = true };
+            if (!SetFileInformationByHandle(handle, FileDispositionInfo, ref disposition,
+                (uint)Marshal.SizeOf(typeof(FILE_DISPOSITION_INFO))))
+                throw new IOException("Cannot delete owned published file by handle: " + path, Marshal.GetLastWin32Error());
+            return true;
+        }
+    }
+
+    sealed class PublishedFile
+    {
+        public string Path;
+        public FileIdentity Identity;
+        public bool MoveCompleted;
+    }
+
+    internal static void PublishOutputSetForTest(string[] stagedPaths, string[] finalPaths, Action<int, string> afterMove)
+    {
+        PublishOutputSet(stagedPaths, finalPaths, afterMove);
+    }
 
     static void PublishOutputSet(string[] stagedPaths, string[] finalPaths)
+    {
+        PublishOutputSet(stagedPaths, finalPaths, null);
+    }
+
+    static void PublishOutputSet(string[] stagedPaths, string[] finalPaths, Action<int, string> afterMove)
     {
         if (stagedPaths == null || finalPaths == null || stagedPaths.Length == 0 || stagedPaths.Length != finalPaths.Length)
             throw new ArgumentException("Staged/final output arrays must have the same non-zero length");
@@ -353,13 +473,23 @@ class PatchBuilderV7
             for (int i = 0; i < stagedPaths.Length; i++)
             {
                 if (!File.Exists(stagedPaths[i])) throw new FileNotFoundException("Staged output missing", stagedPaths[i]);
+                FileIdentity stagedIdentity = GetFileIdentity(stagedPaths[i]);
                 byte[] stagedBytes = File.ReadAllBytes(stagedPaths[i]);
                 string expectedSha = Sha256Hex(stagedBytes);
+                if (!GetFileIdentity(stagedPaths[i]).Equals(stagedIdentity))
+                    throw new IOException("Staged output identity changed before move: " + stagedPaths[i]);
+
+                var item = new PublishedFile { Path = finalPaths[i], Identity = stagedIdentity, MoveCompleted = false };
+                published.Add(item); // register the staged inode before the move/readback failure window
                 File.Move(stagedPaths[i], finalPaths[i]);
+                item.MoveCompleted = true;
+                if (afterMove != null) afterMove(i, finalPaths[i]);
+
+                if (!GetFileIdentity(finalPaths[i]).Equals(stagedIdentity))
+                    throw new IOException("Published output identity mismatch: " + finalPaths[i]);
                 var info = new FileInfo(finalPaths[i]);
                 if (info.Length != stagedBytes.Length || Sha256Hex(File.ReadAllBytes(finalPaths[i])) != expectedSha)
                     throw new IOException("Published output readback mismatch: " + finalPaths[i]);
-                published.Add(new PublishedFile { Path = finalPaths[i], Length = info.Length, CreationUtc = info.CreationTimeUtc, Sha256 = expectedSha });
             }
         }
         catch (Exception publishError)
@@ -370,10 +500,9 @@ class PatchBuilderV7
                 PublishedFile item = published[i];
                 try
                 {
-                    if (!File.Exists(item.Path)) continue;
-                    var info = new FileInfo(item.Path);
-                    bool stillOurs = info.Length == item.Length && info.CreationTimeUtc == item.CreationUtc && Sha256Hex(File.ReadAllBytes(item.Path)) == item.Sha256;
-                    if (stillOurs) File.Delete(item.Path); else cleanupErrors.Add("Ownership changed; preserved " + item.Path);
+                    bool removed = DeleteFileIfIdentityMatches(item.Path, item.Identity);
+                    if (item.MoveCompleted && !removed)
+                        cleanupErrors.Add("Ownership changed; preserved " + item.Path);
                 }
                 catch (Exception cleanupError) { cleanupErrors.Add(item.Path + ": " + cleanupError.Message); }
             }
