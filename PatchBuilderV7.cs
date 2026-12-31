@@ -165,7 +165,7 @@ class PatchBuilderV7
                     Array.Copy(newBl, 0, suit2, off, 4);
                 }
 
-                // 3b. 挂钩 6 处 Mode A..D 调用点，支持传感器内部 FPS 与 USB 轮询率独立解耦（断电持久，排除 Mode E）
+                // 3b. 挂钩 6 处 Mode A..D 调用点，支持传感器内部 FPS 与 USB 轮询率独立解耦（离线候选逻辑，排除 Mode E；断电行为未验证）
                 for (int ci = 0; ci < MODE_CALL_SITES.GetLength(0); ci++)
                 {
                     uint callRt = MODE_CALL_SITES[ci, 0];
@@ -295,28 +295,28 @@ class PatchBuilderV7
             "  \"releases\": [\n" +
             "    {\n" +
             "      \"version\": \"" + FW_VER_STR + "\",\n" +
-            "      \"title\": \"v" + FW_VER_STR + " Livehook 持久化版（全五档 1K/2K/4K/8K/16K 帧同步自由开关 + 全 8B 清槽 + 全防砖护栏）\",\n" +
+            "      \"title\": \"v" + FW_VER_STR + " Livehook 离线研究候选（帧同步/传感器配置映射；真机 NOT VERIFIED）\",\n" +
             "      \"date\": \"2026-12-27\",\n" +
             "      \"type\": \"custom\",\n" +
             "      \"file\": \"ViperV4Pro_00E600E5_FirmwareUpdater_v" + FW_VER_STR + "_livehook_persist.exe\",\n" +
             "      \"sha256\": \"" + lhSha + "\",\n" +
             "      \"notes\": [\n" +
-            "        \"【核心新增】放开 1K/2K/4K/8K/16K 全五档帧同步自由开关（含 flags=0x18 16K 异步）；apply_persistent_cfg 严格核验 (b24:40==0x41, b24:41, b6:57) 配对（Mode A 0x11/0x64、Mode B 0x12/0x32、Mode C 0x13/0x19、Mode D 0x14/0x19）。\",\n" +
-            "        \"【清槽加固】清空板载高级设置命令（op=3, flags=0xFF）清零全部 8 字节持久槽（0x04008BE4..0x04008BEB），消除历史残留位。\",\n" +
-            "        \"【安全铁律】保留全部 8 项防砖护栏（cmd 0x8E 兜底、op 边界校验、handle!=0、SPI 读回判零、apc_restore_8k、DEVVER 锚点、TLV/ZIP 边界），绝不挂钩 Mode E 低电/充电态，RISC-V 与 Bootloader 0 字节改动。\"\n" +
+            "        \"源码包含多档帧同步与配置重放候选逻辑；实体设备是否接受、切档行为、断电保持和性能表现均未完成真机验证。\",\n" +
+            "        \"源码包含槽位清理命令路径；设备端槽位布局、写入和清理效果均未实测。\",\n" +
+            "        \"本清单只描述离线源码检查点，不构成防砖、安全性、兼容性或真机生效保证。\"\n" +
             "      ]\n" +
             "    }\n" +
             "  ],\n" +
             "  \"rollback\": {\n" +
             "    \"targetStockVersion\": \"1.04.01\",\n" +
             "    \"updaterCompareVersion\": \"" + RB_VER_STR + "\",\n" +
-            "    \"title\": \"撤销更新 · 无损回滚至原厂固件 v1.04.01 (" + RB_VER_STR + ")\",\n" +
+            "    \"title\": \"离线原厂恢复候选 v1.04.01 (" + RB_VER_STR + ")\",\n" +
             "    \"file\": \"ViperV4Pro_00E600E5_FirmwareUpdater_v" + RB_VER_STR + "_StockRollback.exe\",\n" +
             "    \"sha256\": \"" + rbSha + "\",\n" +
             "    \"notes\": [\n" +
             "      \"内嵌与雷蛇官方 v1.04.01_r1 逐字节完全一致的原厂 Suit2.bin 鼠标固件镜像。\",\n" +
-            "      \"可将任意 <= " + FW_VER_STR + " 的自定义 Livehook 固件一键还原为纯原厂 1.04.01 状态。\",\n" +
-            "      \"刷写前请务必切换为 USB 有线直连（PID 0x00E5），过程中切勿拔线。\"\n" +
+            "      \"候选内容来自离线校验的官方原版 Suit2.bin；设备是否接受降级及恢复效果均未完成真机验证。\",\n" +
+            "      \"本候选不提供已验证的刷写步骤，不要据此运行更新器或执行设备写入。\"\n" +
             "    ]\n" +
             "  }\n" +
             "}\n";
